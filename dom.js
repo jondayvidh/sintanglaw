@@ -3,8 +3,8 @@ const $ = (id) => document.getElementById(id);
 export const dom = {
   host: $("sceneHost"), fallback: $("sceneFallback"), fallbackText: $("sceneFallbackText"),
   panel: $("infoPanel"), toggle: $("sidebarToggleBtn"), counter: $("locationCounter"),
-  infoCard: $("infoCard"), list: $("directoryList"), search: $("locationSearch"),
-  filterBtn: $("filterBtn"), filterMenu: $("filterMenu"), filterDot: $("filterDot"),
+  infoCard: $("infoCard"), placeCard: $("placeCard"), list: $("directoryList"), search: $("locationSearch"),
+  filterMenu: $("filterMenu"),
   reset: $("resetZoomBtn"), zoomIn: $("zoomInBtn"), zoomOut: $("zoomOutBtn"),
   toast: $("toast"), tooltip: $("tooltip"), tImg: $("tooltipImage"), tTitle: $("tooltipTitle"), tDesc: $("tooltipDescription")
 };
