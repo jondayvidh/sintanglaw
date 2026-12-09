@@ -6,7 +6,7 @@ export const MAX_DESTINATIONS = 3;
 
 export const state = {
   activeId: DEFAULT_ACTIVE_ID, destIds: [...DEFAULT_DEST_IDS], query: "", filter: "all",
-  directoryOpen: false,
+  directoryOpen: false, cardOpen: false,
   mode: "orbit"
 };
 
