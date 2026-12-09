@@ -89,7 +89,7 @@ export const locById = new Map(campusLocations.map((l) => [l.id, l]));
 export const SITE_OFFSETS = Object.freeze({
   22: [-3.75, 0], 23: [3.75, 0], 26: [-7.07, 0], 28: [7.07, 0],
   30: [-6.38, 0], 34: [6.09, -5.58], 35: [-8.02, 0.42], 36: [8.32, 5.16],
-  40: [0, 1], 41: [10.05, 0], 42: [-1.25, -1], 43: [-10.05, 0], 48: [1.25, 0]
+  24: [6, 0], 40: [0, 1], 41: [10.05, 0], 42: [-1.25, -1], 43: [-10.05, 0], 48: [1.25, 0]
 });
 
 export function applySiteOffset(id, p) {
@@ -156,9 +156,15 @@ export const TREE_DATA = "245,573,21;912,512,20.7;327,695,13;158,599,16.2;751,73
 export const SPECIAL_R = { 1: [1294, 678, 6], 2: [1205, 699, 8], 4: [1262, 595, 16], 5: [1168, 540, 16], 6: [1100, 490, 12], 8: [835, 489, 6], 10: [886, 452, 6], 11: [683, 473, 9], 12: [566, 512, 7], 13: [330, 480, 14], 15: [116, 436, 4], 16: [718, 545, 22], 25: [630, 262, 8], 29: [869, 252, 6], 32: [581, 363, 8], 37: [1125, 425, 20], 38: [1324, 468, 36], 44: [1334, 182, 13], 45: [1334, 129, 14] };
 
 export const CONTEXT_BLOCKS = [
-  { cx: 485, cy: 118, w: 112, d: 48, rot: 0, floors: 3, fh: 4.4, style: "stone", roof: { type: "flat", parapet: 1.2 }, bands: false },
-  { cx: 640, cy: 118, w: 112, d: 48, rot: 0, floors: 3, fh: 4.4, style: "stone", roof: { type: "flat", parapet: 1.2 }, bands: false },
+  { cx: 479.5, cy: 118, w: 101, d: 48, rot: 0, floors: 3, fh: 4.4, style: "stone", roof: { type: "flat", parapet: 1.2 }, bands: false },
+  { cx: 645, cy: 118, w: 102, d: 48, rot: 0, floors: 3, fh: 4.4, style: "stone", roof: { type: "flat", parapet: 1.2 }, bands: false },
   { cx: 562, cy: 114, w: 64, d: 56, rot: 0, floors: 3, fh: 5.0, style: "stone", roof: { type: "hip", mat: "steel", rise: 3.2, ov: 0.6 }, entrance: { x: 0, w: 5, canopy: false } },
 ];
 
-export const PEDESTRIAN_LINKS = Object.freeze([[22, 23], [23, 24], [41, 43], [46, 47]]);
+// Main Campus boundary in map-pixel space, interpreted from the PUP vicinity map (perspective illustration, no scale):
+// the street frontage follows STREET_WALL; the rest is a conservative outline around locations 1-39.
+// Locations 40-50 (NDC area and beyond) sit outside it and are treated as surrounding context.
+export const MAIN_CAMPUS_POLY = Object.freeze([[60, 360], [330, 228], [560, 180], [690, 150], [930, 175], [1040, 255], [1130, 315], [1300, 370], [1580, 440], [1640, 500], [1640, 584], [1500, 628], [1335, 676], [1190, 712], [1100, 738], [1000, 768], [800, 822], [600, 872], [440, 912], [403, 922], [255, 860], [150, 600], [60, 390]]);
+export const OFF_CAMPUS_IDS = Object.freeze(new Set([40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]));
+
+export const PEDESTRIAN_LINKS = Object.freeze([[22, 23], [23, 24], [41, 43], [46, 47], [26, 30], [30, 35], [35, 36], [18, 19], [14, 20], [40, 41], [40, 48], [44, 46]]);
