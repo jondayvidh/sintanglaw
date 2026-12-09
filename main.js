@@ -1,14 +1,13 @@
 import { animate, bindCameraControls, initScene, resetCameraView, syncDock, updateVisualState } from "./scene.js";
 import { DEFAULT_ACTIVE_ID, DEFAULT_DEST_IDS, state } from "./appState.js";
-import { initNavigation, renderDirectory, renderInfo, selectLocation, setPanelOpen, syncFilterState } from "./navigation.js";
+import { initNavigation, renderDirectory, renderInfo, selectLocation, setCardOpen, setPanelOpen, syncFilterState } from "./navigation.js";
 import { dom } from "./dom.js";
 
 function resetView() {
   state.activeId = DEFAULT_ACTIVE_ID;
   state.destIds = [...DEFAULT_DEST_IDS];
   setPanelOpen(false);
-  dom.filterMenu.hidden = true;
-  dom.filterBtn.setAttribute("aria-expanded", "false");
+  setCardOpen(false);
   state.mode = "orbit";
   syncDock();
   refreshAll();
@@ -34,7 +33,7 @@ function init() {
   refreshAll();
   setPanelOpen(false);
   try {
-    initScene({ onSelectLocation: (id) => selectLocation(id, { fly: true, open: true }) });
+    initScene({ onSelectLocation: (id) => selectLocation(id, { fly: true }) });
     updateVisualState();
     requestAnimationFrame(animate);
   } catch (err) {
