@@ -64,19 +64,23 @@ export function renderInfo() {
     </div>`;
 }
 
-export function selectLocation(id, opts = {}) {
+function selectLocation(id) {
   if (!locById.has(id)) return;
   previewLocation(null);
   state.activeId = id;
-  if (opts.open) setPanelOpen(true);
   state.cardOpen = true;
   dom.placeCard.classList.remove("is-hidden");
   renderInfo();
   syncDirectoryState();
   updateVisualState();
-  if (opts.fly) focusLocation(id);
+  focusLocation(id);
   const btn = dom.list.querySelector(`.dir-item[data-id="${id}"]`);
   if (btn) btn.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+}
+
+export function chooseLocation(id) {
+  selectLocation(id);
+  if (window.innerWidth <= 760) setPanelOpen(false);
 }
 
 function toggleDestination(id) {
@@ -95,10 +99,9 @@ function bindDirectory() {
     const dest = e.target.closest("[data-dest]");
     if (dest) return toggleDestination(Number(dest.dataset.dest));
     const item = e.target.closest("[data-id]");
-    if (item) { selectLocation(Number(item.dataset.id), { fly: true }); if (window.innerWidth <= 760) setPanelOpen(false); }
+    if (item) chooseLocation(Number(item.dataset.id));
   });
 
-  // Directory hover and keyboard focus light up the matching marker on the map, the same quiet cue as hovering the marker itself.
   const rowId = (e) => { const row = e.target.closest(".dir-row"), it = row && row.querySelector(".dir-item"); return it ? Number(it.dataset.id) : null; };
   dom.list.addEventListener("pointerover", (e) => { if (e.pointerType !== "touch") previewLocation(rowId(e)); });
   dom.list.addEventListener("pointerleave", () => previewLocation(null));
