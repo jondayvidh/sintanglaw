@@ -18,12 +18,12 @@ export function setCardOpen(open) {
 
 export function renderDirectory() {
   const vis = campusLocations.filter(matches);
-  dom.counter.textContent = vis.length === campusLocations.length ? `${vis.length} locations` : `${vis.length} of ${campusLocations.length} locations`;
+  dom.counter.textContent = vis.length === campusLocations.length ? `${vis.length} locations` : `${vis.length} of ${campusLocations.length}`;
   dom.list.innerHTML = "";
   if (!vis.length) {
     const p = document.createElement("p");
     p.className = "empty"; p.style.padding = "12px";
-    p.textContent = "No location found.";
+    p.textContent = "No locations match your search.";
     dom.list.appendChild(p);
     return;
   }
@@ -33,7 +33,7 @@ export function renderDirectory() {
     const row = document.createElement("div");
     row.className = "dir-row"; row.setAttribute("role", "listitem");
     row.innerHTML = `<button type="button" class="dir-item" data-id="${l.id}" title="${l.id}. ${l.title}"><span class="dir-badge ${c}">${l.id}</span><span class="dir-title">${l.title}</span></button>` +
-      `<button type="button" class="dir-dest" data-dest="${l.id}" aria-pressed="false" title="Toggle guide line to this location" aria-label="Toggle guide line to ${l.title}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2.500 3.500L17 12H6"/></svg></button>`;
+      `<button type="button" class="dir-dest" data-dest="${l.id}" aria-pressed="false" title="Guide line to this location" aria-label="Guide line to ${l.title}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2.500 3.500L17 12H6"/></svg></button>`;
     frag.appendChild(row);
   });
   dom.list.appendChild(frag);
@@ -55,23 +55,12 @@ function syncDirectoryState() {
 
 export function renderInfo() {
   const l = locById.get(state.activeId), c = categoryOf(l);
-  const dests = state.destIds.map((id) => locById.get(id)).filter((d) => d && d.id !== l.id);
   dom.infoCard.innerHTML = `
     <div class="info-thumb"><img src="${placeImage(l.id)}" alt="${l.title}" /><span class="chip chip-${c}">${categoryLabel(c)}</span><button type="button" class="card-close" data-act="close" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="info-body">
       <p class="info-kicker">Location ${l.id}</p>
       <h2>${l.title}</h2>
       <p class="info-desc">${l.description}</p>
-      <dl class="facts">
-        <div><dt>Category</dt><dd>${categoryLabel(c)}</dd></div>
-        <div><dt>Map position</dt><dd>x ${l.coordinates.center.x}, y ${l.coordinates.center.y}</dd></div>
-      </dl>
-      <div class="info-actions"><button type="button" class="btn-sm" data-act="focus">Focus on map</button></div>
-      <div class="route">
-        <h3>Guide lines from here</h3>
-        <div class="route-chips">${dests.length ? dests.map((d) => `<button type="button" class="route-chip" data-remove="${d.id}" title="Remove guide line">${d.id} · ${d.title} ×</button>`).join("") : `<span class="empty">None. Use the flag next to a directory entry.</span>`}</div>
-        <p class="route-note">Straight-line guides between marker positions, not surveyed walking routes.</p>
-      </div>
     </div>`;
 }
 
@@ -95,7 +84,6 @@ function toggleDestination(id) {
   const i = state.destIds.indexOf(id);
   if (i >= 0) state.destIds.splice(i, 1);
   else { state.destIds.push(id); if (state.destIds.length > MAX_DESTINATIONS) state.destIds.shift(); }
-  renderInfo();
   syncDirectoryState();
   updateVisualState();
 }
@@ -118,10 +106,7 @@ function bindDirectory() {
   dom.list.addEventListener("focusout", () => previewLocation(null));
 
   dom.infoCard.addEventListener("click", (e) => {
-    const rm = e.target.closest("[data-remove]");
-    if (rm) return toggleDestination(Number(rm.dataset.remove));
-    if (e.target.closest("[data-act='close']")) return setCardOpen(false);
-    if (e.target.closest("[data-act='focus']")) focusLocation(state.activeId);
+    if (e.target.closest("[data-act='close']")) setCardOpen(false);
   });
 }
 
