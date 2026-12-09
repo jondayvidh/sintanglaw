@@ -1046,8 +1046,8 @@ function buildGround() {
   outer.receiveShadow = true;
   scene.add(outer);
 
-  const patches = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_H), new THREE.MeshStandardMaterial({ map: makeGroundPatchTexture(), transparent: true, roughness: 1, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-  patches.rotation.x = -Math.PI / 2; patches.position.y = 0.004; patches.receiveShadow = true; patches.renderOrder = 1;
+  const patches = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_H), new THREE.MeshStandardMaterial({ map: makeGroundPatchTexture(), transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, roughness: 1, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  patches.rotation.x = -Math.PI / 2; patches.position.y = 0.012; patches.receiveShadow = true; patches.renderOrder = 1;
   scene.add(patches);
 
   LOC_GROUND_MATS[17] = [
@@ -1438,9 +1438,9 @@ function addCampusEmphasis() {
   const poly = MAIN_CAMPUS_POLY.map(toW), big = 1500;
   const veil = new THREE.Shape([new THREE.Vector2(-big, -big), new THREE.Vector2(big, -big), new THREE.Vector2(big, big), new THREE.Vector2(-big, big)]);
   veil.holes.push(new THREE.Path(poly.map(([x, z]) => new THREE.Vector2(x, -z))));
-  const mk = (geo, color, opacity, y) => {
+  const mk = (geo, color, opacity, y, order = 2) => {
     const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-    mesh.position.y = y; mesh.renderOrder = 2; scene.add(mesh);
+    mesh.position.y = y; mesh.renderOrder = order; scene.add(mesh);
   };
   mk(new THREE.ShapeGeometry(veil).rotateX(-Math.PI / 2), 0x12161f, 0.46, 0.06);
   const pos = [], hw = 0.3;
@@ -1451,7 +1451,7 @@ function addCampusEmphasis() {
     const j = 0.42; [[-j, -j], [j, -j], [j, j], [-j, -j], [j, j], [-j, j]].forEach(([ox, oz]) => pos.push(a[0] + ox, 0, a[1] + oz));
   });
   const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  mk(lg, 0xffffff, 0.6, 0.07);
+  mk(lg, 0xffffff, 0.6, 0.07, 3);
 }
 
 function addContactShadows() {
@@ -1746,6 +1746,16 @@ function topDownPose() {
 function setFogEnabled(on) {
   scene.fog.near = on ? 170 : 1e6;
   scene.fog.far = on ? 760 : 2e6;
+}
+
+// Depth precision: a fixed 0.12 near plane leaves only ~0.3 units of depth resolution at campus-overview distances, so thin
+// ground layers and coplanar surfaces z-fight and shimmer. Scale the near plane with how far the camera is from the ground.
+function updateDepthRange() {
+  const reach = Math.min(camera.position.distanceTo(controls.target), Math.max(camera.position.y, 1) * 2);
+  const near = THREE.MathUtils.clamp(reach * 0.012, 0.12, 2.4);
+  if (Math.abs(camera.near - near) / camera.near < 0.04) return;
+  camera.near = near;
+  camera.updateProjectionMatrix();
 }
 
 function setCameraFar(far) {
@@ -2081,6 +2091,7 @@ export function animate(now) {
   }
 
   if (skyDome) skyDome.position.copy(camera.position);
+  updateDepthRange();
   renderer.render(scene, camera);
 
   if (pointer.moved && pointer.inside) {
