@@ -17,28 +17,17 @@ let overlapFrame = 0;
 let MAX_ANISO = 4;
 let sun, sunDirV, shadowLocal = false;
 const pins = new Map();
-
 const pickables = [];
-
 const pathTextures = [];
-
 const keys = new Set();
-
 const pointer = { x: 0, y: 0, moved: false, downX: 0, downY: 0, inside: false };
-
 const MIN_ZOOM_DISTANCE = 8;
 const MAX_ZOOM_DISTANCE = 230;
 const ZOOM_STEP = 1.6;
 const PATH_COLORS = [0xffffff, 0xd5d9df, 0xa4abb5];
-
 const HOVER_GRACE = 90;
 const TOUCH_SLOP = 26;
 const VIEW_GAP = 12;
-
-// One default Orbit composition, art-directed per viewport shape. Landscape looks at the campus from the south-south-west, so the long
-// axis of the campus runs across the screen with the Oval in front, the academic spine behind it and the low sun over the camera's
-// shoulder. Portrait turns to look in from the entrance along that axis so the campus fills the tall frame. Both are fitted to the
-// space left free by the interface (see safeViewport).
 const ORBIT_VIEW = {
   wide: { azimuth: -18, elevation: 35, fillX: 0.9, fillY: 0.9 },
   portrait: { azimuth: 104, elevation: 44, fillX: 0.94, fillY: 0.94 },
@@ -186,10 +175,10 @@ const FACADE = {
   ctxA:      { tw: 3.4, th: 3.3, wall: "#9aa1a8", win: "punched", frame: "#2e343a", glass: "#2d3943", accent: "#b3b9bf", ww: 0.5, wh: 0.5 },
   ctxB:      { tw: 4.0, th: 3.5, wall: "#adb3b9", win: "ribbon", frame: "#3a4046", glass: "#2f3b45", accent: "#c5cad0" },
   ctxC:      { tw: 3.6, th: 3.4, wall: "#8b9299", win: "louver", frame: "#2c3238", glass: "#33444d", accent: "#aab0b6" },
+  stone:     { tw: 3.8, th: 4.4, wall: "#cfd2d6", win: "punched", frame: "#4a4f56", glass: "#2c353b", accent: "#e4e6e9", ww: 0.42, wh: 0.62 },
 };
 
 const TEX = {};
-
 const cvs = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 
 function toTex(c, srgb = true, repeat = true) {
@@ -309,7 +298,7 @@ function surfTex(name) {
     muralwall: ["#7d848c", 225, 700], wallred: ["#4a515a", 220, 600], pylon: ["#e3e0d6", 190, 300], signplate: ["#4a4034", 150, 200], wood: ["#6f747b", 215, 500], darkstone: ["#3b3b39", 215, 600],
     stone: ["#8d8a80", 225, 1200], tile: ["#6f7e8a", 120, 300], deckpink: ["#8d939a", 200, 600], courtred: ["#4d555e", 215, 700], pavers: ["#9ba0a6", 215, 600], brick: ["#8a9097", 215, 400],
     backboard: ["#f2f2ee", 150, 100], metal: ["#8d9296", 120, 200], solar: ["#1b2a4a", 90, 100], rail: ["#59606a", 190, 200], whitefence: ["#f0eee8", 190, 100], door: ["#18222a", 70, 0], glassdoor: ["#18222a", 70, 0],
-    skyglass: ["#1d2d38", 60, 0], water: ["#5fb6c0", 40, 0], void: ["#1c2125", 240, 0], relief: ["#3a3832", 170, 500],
+    skyglass: ["#1d2d38", 60, 0], void: ["#1c2125", 240, 0], relief: ["#3a3832", 170, 500],
     asphalt: ["#454548", 236, 1800], roadline: ["#e8eaed", 200, 100], roadyellow: ["#c9cdd2", 200, 100],
   }[name] || ["#b0aca3", 225, 500];
   const SW = name === "signplate" ? 520 : S, SH = name === "signplate" ? 180 : S;
@@ -344,11 +333,9 @@ function fenceTex() {
   return (TEX.fence = toTex(c, true));
 }
 
-FACADE.stone = { tw: 3.8, th: 4.4, wall: "#cfd2d6", win: "punched", frame: "#4a4f56", glass: "#2c353b", accent: "#e4e6e9", ww: 0.42, wh: 0.62 };
 
 const ENV_INT = 0.55;
-
-const GLASSY = new Set(["door", "glassdoor", "skyglass", "water"]);
+const GLASSY = new Set(["door", "glassdoor", "skyglass"]);
 
 function makeMaterial(key) {
   const [kind, arg] = key.split(":");
@@ -365,7 +352,6 @@ function makeMaterial(key) {
 }
 
 const MAT_CACHE = {};
-
 const materialFor = (key) => MAT_CACHE[key] || (MAT_CACHE[key] = makeMaterial(key));
 
 function addWhiteVertexColors(geometry) {
@@ -537,7 +523,6 @@ function mergeInto(dst, key, G) {
   for (let k = 0; k < G.i.length; k++) D.i.push(G.i[k] + off);
 }
 
-
 function blockDims(p) {
   const minD = p.minD ?? (p.floors >= 3 ? 10 : 6.5);
   return [Math.max(p.w * METERS_PER_PX, p.minW ?? 6), Math.max(p.d * METERS_PER_PX, minD)];
@@ -548,7 +533,7 @@ function buildBlock(b, p, seed = 1) {
   const [x, z] = pxToM(p.cx, p.cy);
   const [W, D] = blockDims(p);
   const st = FACADE[p.style], fh = p.fh || st.th, tw = st.tw, th = fh;
-  const y0 = p.pilotis ? fh : 0, H = p.floors * fh + (p.extraH || 0);
+  const y0 = p.pilotis ? fh : 0, H = p.floors * fh;
   const wallKey = "wall:" + p.style;
   const hex = (n) => (n === "accent" ? st.accent : n === "red" ? "#3a3f46" : n === "white" ? "#f2f4f5" : n || st.accent);
   b.place(x, z, p.rot || 0);
@@ -561,7 +546,7 @@ function buildBlock(b, p, seed = 1) {
     }
     b.box("glassdoor", 0, 0, W * 0.35, D * 0.6, 0, y0 - 0.2, 3, 3, { noTop: true, ao: 1 });
   }
-  b.box({ wall: wallKey, top: "roofflat" }, 0, 0, W, D, y0, H, tw, th, { noTop: true, uo: p.uo || 0, vo: 0 });
+  b.box({ wall: wallKey, top: "roofflat" }, 0, 0, W, D, y0, H, tw, th, { noTop: true });
   if (p.bands !== false && p.floors > 1) for (let f = 1; f < p.floors; f++) b.box("trim", 0, 0, W + 0.28, D + 0.28, f * fh - 0.14, f * fh + 0.14, 2, 1, { ao: 1 });
   b.box("trim", 0, 0, W + 0.5, D + 0.5, H - 0.1, H + 0.32, 2, 1, { ao: 1 });
   if (!p.ctx && !p.pilotis && p.floors >= 2) b.box({ wall: "plinth", top: "plinth" }, 0, 0, W + 0.14, D + 0.14, 0.5, 1.25, 3, 2, { ao: 1 });
@@ -607,9 +592,6 @@ function buildBlock(b, p, seed = 1) {
     if (r.skylight) {
       b.box("skyglass", 0, 0, 0.9, Math.max(W, D) * 0.5, top - 0.06, top + 0.5, 2, 2, { noTop: false, ao: 1 });
     }
-  } else if (r.type === "barrel") {
-    top = H + r.rise;
-    b.barrel("roof:" + (r.mat || "maroon"), 0, 0, W, D, H, r.rise, 16, 1.2, wallKey);
   } else {
     b.top("roofflat", -W / 2, -D / 2, W / 2, D / 2, H + 0.3, 3, 3);
     const ph = r.parapet ?? 0.9, pk = "parapet:" + hex(r.parapetColor);
@@ -720,7 +702,6 @@ function buildSpecial(b, id) {
       b.box("relief", 0, 0.3, 9.0, 0.14, 0.9, 2.5, 3, 3, { noTop: false, ao: 1 });
       return { topY: 3.4 };
     }
-    case 3: case 7: case 9: return null;
     case 8: {
       at(b, 835, 489, 0);
       [[-2.6, -2.0], [2.6, -2.0], [-2.6, 2.0], [2.6, 2.0], [0, -2.0], [0, 2.0]].forEach(([x, z]) => b.cyl("wood", x, z, 0.13, 0.13, 0, 1.45, 8, 2, true));
@@ -859,7 +840,7 @@ function buildSpecial(b, id) {
   }
 }
 
-function buildBoundary(b, runs = STREET_WALL, curb = true) {
+function buildBoundary(b, runs) {
   runs.forEach((run) => {
     for (let k = 0; k < run.length - 1; k++) {
       const [x0, z0] = pxToM(...run[k]), [x1, z1] = pxToM(...run[k + 1]);
@@ -870,7 +851,6 @@ function buildBoundary(b, runs = STREET_WALL, curb = true) {
       b.wall("wallred", B[0], B[1], A[0], A[1], 0, 1.35, 3, 1.35);
       b.wall("wallred", D[0], D[1], C[0], C[1], 0, 1.35, 3, 1.35);
       b.quad("concrete", [A[0], 1.35, A[1]], [D[0], 1.35, D[1]], [C[0], 1.35, C[1]], [B[0], 1.35, B[1]], [[0, 0], [0, 1], [len / 3, 1], [len / 3, 0]], 1);
-      if (curb) b.quad("curb", [x0 + nx * 0.2, 0.17, z0 + nz * 0.2], [x0 + nx * 0.7, 0.17, z0 + nz * 0.7], [x1 + nx * 0.7, 0.17, z1 + nz * 0.7], [x1 + nx * 0.2, 0.17, z1 + nz * 0.2], [[0, 0], [1, 0], [1, len / 3], [0, len / 3]], 1);
       const n = Math.floor(len / 14);
       for (let q = 0; q <= n; q++) { const px = x0 + dx * (q * 14), pz = z0 + dz * (q * 14); if (q * 14 <= len) b.box("concrete", px, pz, 0.6, 0.6, 0, 1.75, 1, 1, { ao: 0.85 }); }
     }
@@ -910,8 +890,8 @@ function buildCampus() {
   const ctx = new MeshBuilder();
   CONTEXT_BLOCKS.forEach((p, i) => { const r = buildBlock(ctx, p, 9000 + i); ALLPARTS.push({ id: 0, ...r }); });
   { const [x, z] = pxToM(562, 114); ctx.place(x, z, 0); for (let k = -2; k <= 2; k++) ctx.box("concreteWhite", k * 5.5, 56 * METERS_PER_PX / 2 + 2.2, 0.9, 0.9, 0, 14.5, 2, 2, { ao: 0.9 }); ctx.box("concreteWhite", 0, 56 * METERS_PER_PX / 2 + 2.2, 28, 1.6, 14.5, 15.6, 3, 3, { ao: 1 }); }
-  buildBoundary(ctx, STREET_WALL, false);
-  buildBoundary(ctx, PERIMETER_RUNS, false);
+  buildBoundary(ctx, STREET_WALL);
+  buildBoundary(ctx, PERIMETER_RUNS);
   { const rn = (a) => pxToM(668 + 428 * Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), 0.74), 672 + 105 * Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), 0.74));
     ctx.place(0, 0, 0); let prev = null;
     for (let k = 0; k <= 64; k++) { const a = Math.PI * 0.9 + ((Math.PI * 1.45) * k) / 64, pt = rn(a); if (prev) railRun(ctx, prev[0], prev[1], pt[0], pt[1]); prev = pt; } }
@@ -1056,7 +1036,7 @@ function buildGround() {
   outer.receiveShadow = true;
   scene.add(outer);
 
-  const patches = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_H), new THREE.MeshStandardMaterial({ map: makeGroundPatchTexture(), transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, roughness: 1, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  const patches = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_H), new THREE.MeshStandardMaterial({ map: makeGroundPatchTexture(), transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, roughness: 1, metalness: 0, depthWrite: false }));
   patches.rotation.x = -Math.PI / 2; patches.position.y = 0.012; patches.receiveShadow = true; patches.renderOrder = 1;
   scene.add(patches);
 
@@ -1124,6 +1104,13 @@ function rectsOverlap(a, b, padding = 0) {
 
 function partRect(pt) { return { cx: pt.cx, cz: pt.cz, w: pt.w, d: pt.d, rot: pt.rot || 0 }; }
 
+const ROAD_CENTER_PATHS = STREET_WALL.map((wallRun) => wallRun.map(([x, y], i) => {
+  const prev = wallRun[Math.max(0, i - 1)], next = wallRun[Math.min(wallRun.length - 1, i + 1)];
+  const dx = next[0] - prev[0], dy = next[1] - prev[1], len = Math.hypot(dx, dy) || 1;
+  let nx = -dy / len, ny = dx / len; if (ny < 0) { nx *= -1; ny *= -1; }
+  return [x + nx * 34, y + ny * 34];
+}));
+
 function runSpatialAudit() {
   const buildingCollisions = [];
   for (let i = 0; i < ALLPARTS.length; i++) for (let j = i + 1; j < ALLPARTS.length; j++) {
@@ -1132,15 +1119,9 @@ function runSpatialAudit() {
     if (rectsOverlap(partRect(a), partRect(b), 0.12)) buildingCollisions.push({ a: a.id, b: b.id, type: "building-footprint" });
   }
   const courtCollisions = [], courtBuildingCollisions = [], roadBuildingCollisions = [];
-  const roadCenterPaths = STREET_WALL.map((wallRun) => wallRun.map(([x, y], i) => {
-    const prev = wallRun[Math.max(0, i - 1)], next = wallRun[Math.min(wallRun.length - 1, i + 1)];
-    const dx = next[0] - prev[0], dy = next[1] - prev[1], len = Math.hypot(dx, dy) || 1;
-    let nx = -dy / len, ny = dx / len; if (ny < 0) { nx *= -1; ny *= -1; }
-    return [x + nx * 34, y + ny * 34];
-  }));
   ALLPARTS.forEach((pt) => {
     const rectPx = { cx: pt.cx / METERS_PER_PX + IMAGE_WIDTH / 2, cz: pt.cz / METERS_PER_PX + IMAGE_HEIGHT / 2, w: pt.w / METERS_PER_PX, d: pt.d / METERS_PER_PX, rot: pt.rot || 0 };
-    const onRoad = roadCenterPaths.some((path) => path.slice(1).some((point, i) => segmentHitsRect(path[i], point, rectPx, 41)));
+    const onRoad = ROAD_CENTER_PATHS.some((path) => path.slice(1).some((point, i) => segmentHitsRect(path[i], point, rectPx, 41)));
     if (onRoad) roadBuildingCollisions.push({ building: pt.id, type: "road-or-sidewalk-footprint" });
   });
   for (let i = 0; i < COURT_LAYOUT.length; i++) {
@@ -1184,10 +1165,8 @@ function runSpatialAudit() {
   return report;
 }
 
-const MPP = METERS_PER_PX;
-const CAMPUS_HALF = [(IMAGE_WIDTH * MPP) / 2, (IMAGE_HEIGHT * MPP) / 2];
-const mToPx = (x, z) => [x / MPP + IMAGE_WIDTH / 2, z / MPP + IMAGE_HEIGHT / 2];
-
+const CAMPUS_HALF = [(IMAGE_WIDTH * METERS_PER_PX) / 2, (IMAGE_HEIGHT * METERS_PER_PX) / 2];
+const mToPx = (x, z) => [x / METERS_PER_PX + IMAGE_WIDTH / 2, z / METERS_PER_PX + IMAGE_HEIGHT / 2];
 const ST = (() => {
   const run = STREET_WALL[STREET_WALL.length - 1], a = pxToM(...STREET_WALL[0][0]), b = pxToM(...run[run.length - 1]);
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len;
@@ -1195,7 +1174,6 @@ const ST = (() => {
 })();
 const stToWorld = (u, v) => [ST.ox + ST.dx * u + ST.nx * v, ST.oz + ST.dz * u + ST.nz * v];
 const stFromWorld = (x, z) => { const rx = x - ST.ox, rz = z - ST.oz; return [rx * ST.dx + rz * ST.dz, rx * ST.nx + rz * ST.nz]; };
-
 const PERIMETER_RUNS = [[[1640, 584], [1640, 500], [1580, 440], [1300, 370], [1130, 315], [1040, 255], [930, 175], [690, 150], [560, 180], [330, 228], [60, 360], [60, 390], [150, 600], [255, 860], [403, 922], [440, 912]]];
 const GATE_U = [168, 206];
 const URBAN_TREES = [];
@@ -1281,7 +1259,7 @@ function planSurroundings(near, far) {
       near.place(x, z, rot);
       near.box({ wall: "concrete", top: "pavement" }, 0, 0, bw + 5, bd + 5, -0.15, 0.04, 3, 3, { ao: 1, rtw: 3, rth: 3 });
       const [cx, cy] = mToPx(x, z);
-      buildBlock(near, { cx, cy, w: bw / MPP, d: bd / MPP, rot, floors, style, roof: hip ? { type: "hip", mat: hip, rise: 1.6 + rnd() * 1.2 } : { type: "flat", parapet: 0.6 + rnd() * 0.5 }, bands: floors > 2, minD: 8, ctx: true, entrance: floors <= 4 ? { x: 0, w: 3 } : undefined }, 7000 + idx++);
+      buildBlock(near, { cx, cy, w: bw / METERS_PER_PX, d: bd / METERS_PER_PX, rot, floors, style, roof: hip ? { type: "hip", mat: hip, rise: 1.6 + rnd() * 1.2 } : { type: "flat", parapet: 0.6 + rnd() * 0.5 }, bands: floors > 2, minD: 8, ctx: true, entrance: floors <= 4 ? { x: 0, w: 3 } : undefined }, 7000 + idx++);
     } else liteBlock(far, x, z, rot, bw, bd, floors, style, hip);
   }
 }
@@ -1308,9 +1286,9 @@ const TRAIL_SPECIALS = [[16, 718, 545, 45.2, 14.8, 2], [37, 1125, 425, 41, 19.5,
 
 function addCampusTrails() {
   const rects = [
-    ...ALLPARTS.map((pt) => ({ id: pt.id, cx: pt.cx / MPP + IMAGE_WIDTH / 2, cz: pt.cz / MPP + IMAGE_HEIGHT / 2, w: pt.w / MPP, d: pt.d / MPP, rot: pt.rot || 0 })),
+    ...ALLPARTS.map((pt) => ({ id: pt.id, cx: pt.cx / METERS_PER_PX + IMAGE_WIDTH / 2, cz: pt.cz / METERS_PER_PX + IMAGE_HEIGHT / 2, w: pt.w / METERS_PER_PX, d: pt.d / METERS_PER_PX, rot: pt.rot || 0 })),
     ...COURT_LAYOUT.map((c) => ({ id: c.id, cx: c.x, cz: c.y, w: c.w, d: c.d, rot: c.rot })),
-    ...TRAIL_SPECIALS.map(([id, x, y, w, d, rot]) => ({ id, cx: x, cz: y, w: w / MPP, d: d / MPP, rot }))
+    ...TRAIL_SPECIALS.map(([id, x, y, w, d, rot]) => ({ id, cx: x, cz: y, w: w / METERS_PER_PX, d: d / METERS_PER_PX, rot }))
   ];
   const onOval = (a, b) => { for (let i = 0; i <= 40; i++) { const t = i / 40, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (Math.pow(Math.abs(x - 668) / 442, 2 / 0.74) + Math.pow(Math.abs(y - 672) / 120, 2 / 0.74) <= 1) return true; } return false; };
   const point = (id) => entranceEndpoint(id) || [locById.get(id).coordinates.center.x, locById.get(id).coordinates.center.y];
@@ -1325,9 +1303,7 @@ function addCampusTrails() {
 const SUN = [0.60, 0.24, 0.52];
 const HAZE = [188, 195, 206];
 const HAZE_HEX = (HAZE[0] << 16) | (HAZE[1] << 8) | HAZE[2];
-
 const SKY_RAMP = [[-90, [96, 102, 112]], [-8, [150, 158, 170]], [-2, HAZE], [1.5, HAZE], [7, [176, 186, 200]], [16, [150, 164, 184]], [32, [118, 135, 160]], [55, [92, 110, 138]], [90, [70, 86, 114]]];
-
 const skyRamp = (e) => {
   let i = 1;
   while (i < SKY_RAMP.length - 1 && SKY_RAMP[i][0] < e) i++;
@@ -1336,7 +1312,6 @@ const skyRamp = (e) => {
 };
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
 const hash2 = (ix, iy) => { let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 function vnoise(x, y) {
@@ -1345,14 +1320,8 @@ function vnoise(x, y) {
   return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
 }
 
-function fbm(x, y, oct) {
-  let s = 0, a = 0.5;
-  for (let i = 0; i < oct; i++) { s += a * vnoise(x, y); const nx = x * 1.62 - y * 1.21 + 17.1, ny = x * 1.21 + y * 1.62 + 5.3; x = nx; y = ny; a *= 0.5; }
-  return s;
-}
-
 function paintSky(c) {
-  // Seamless neutral gradient dome: horizon haze fading to a deeper cool zenith, a soft low sun glow, and dithering to prevent banding.
+
   const W = c.width, H = c.height, g = c.getContext("2d"), D = 180 / Math.PI;
   const sn = Math.hypot(...SUN), sd = SUN.map((v) => v / sn), rnd = seeded(5);
   const im = g.createImageData(W, H), d = im.data;
@@ -1443,7 +1412,7 @@ function addMarkerRings() {
 }
 
 function addCampusEmphasis() {
-  // Veil everything outside the Main Campus boundary and trace the boundary with a thin neutral line.
+
   const toW = ([px, py]) => { const [x, z] = pxToM(px, py); return [x * M, z * M]; };
   const poly = MAIN_CAMPUS_POLY.map(toW), big = 1500;
   const veil = new THREE.Shape([new THREE.Vector2(-big, -big), new THREE.Vector2(big, -big), new THREE.Vector2(big, big), new THREE.Vector2(-big, big)]);
@@ -1484,14 +1453,8 @@ function addContactShadows() {
 function addTrees() {
   const raw = TREE_DATA.split(";").map((s) => s.split(",").map(Number));
   const courtRects = COURT_LAYOUT.map(pxCourtRect);
-  const streetPaths = STREET_WALL.map((wallRun) => wallRun.map(([x, y], i) => {
-    const prev = wallRun[Math.max(0, i - 1)], next = wallRun[Math.min(wallRun.length - 1, i + 1)];
-    const dx = next[0] - prev[0], dy = next[1] - prev[1], len = Math.hypot(dx, dy) || 1;
-    let nx = -dy / len, ny = dx / len; if (ny < 0) { nx *= -1; ny *= -1; }
-    return [x + nx * 34, y + ny * 34];
-  }));
   const distanceToSegment = (p, a, b) => { const dx=b[0]-a[0], dy=b[1]-a[1], l2=dx*dx+dy*dy || 1; const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l2)); return Math.hypot(p[0]-(a[0]+t*dx),p[1]-(a[1]+t*dy)); };
-  const nearRoad = (px, py) => streetPaths.some((path) => path.slice(1).some((point, i) => distanceToSegment([px, py], path[i], point) < 42));
+  const nearRoad = (px, py) => ROAD_CENTER_PATHS.some((path) => path.slice(1).some((point, i) => distanceToSegment([px, py], path[i], point) < 42));
   const taken = (x, z, px, py) => ALLPARTS.some((pt) => inPart(pt, x, z, 4.0)) ||
     Object.values(SPECIAL_R).some(([sx, sy, r]) => { const [wx, wz] = pxToM(sx, sy); return Math.hypot(x - wx, z - wz) < r + 3; }) ||
     courtRects.some((rect) => rectsOverlap(rect, { cx: x, cz: z, w: 1.8, d: 1.8, rot: 0 }, 0.25)) || nearRoad(px, py);
@@ -1528,15 +1491,14 @@ function addTrees() {
   });
   [foliage, trunks].forEach((m) => { m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; scene.add(m); });
   foliage.instanceColor.needsUpdate = true;
-  const near = list, sc = cvs(64, 64), sg = sc.getContext("2d"), gr = sg.createRadialGradient(32, 32, 4, 32, 32, 32);
+  const sc = cvs(64, 64), sg = sc.getContext("2d"), gr = sg.createRadialGradient(32, 32, 4, 32, 32, 32);
   gr.addColorStop(0, "rgba(0,0,0,0.5)"); gr.addColorStop(1, "rgba(0,0,0,0)"); sg.fillStyle = gr; sg.fillRect(0, 0, 64, 64);
-  const sh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), near.length);
-  near.forEach((t, i) => { dummy.position.set(t.x * M, 0.04, t.z * M); dummy.rotation.set(0, 0, 0); dummy.scale.set(t.r * 2.3 * M, 1, t.r * 2.3 * M); dummy.updateMatrix(); sh.setMatrixAt(i, dummy.matrix); });
+  const sh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), list.length);
+  list.forEach((t, i) => { dummy.position.set(t.x * M, 0.04, t.z * M); dummy.rotation.set(0, 0, 0); dummy.scale.set(t.r * 2.3 * M, 1, t.r * 2.3 * M); dummy.updateMatrix(); sh.setMatrixAt(i, dummy.matrix); });
   sh.renderOrder = 1; scene.add(sh);
 }
 
 const PIN_PX = 26;
-
 const PIN_GLASS = {
   landmark: { top: [246, 247, 249], bottom: [204, 208, 216], litTop: [255, 255, 255], litBottom: [228, 231, 237], shade: [40, 44, 52], edge: [255, 255, 255], edgeLit: [255, 255, 255], glow: [255, 255, 255], ink: "#14161a" },
   academic: { top: [74, 80, 92], bottom: [34, 38, 46], litTop: [104, 112, 126], litBottom: [52, 58, 70], shade: [0, 0, 0], edge: [226, 229, 235], edgeLit: [255, 255, 255], glow: [255, 255, 255], ink: "#ffffff" }
@@ -1545,7 +1507,7 @@ const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 function drawPin(c, loc, h, a) {
-  const lm = categoryOf(loc) === "landmark", P = PIN_GLASS[lm ? "landmark" : "academic"], g = c.getContext("2d");
+  const cat = categoryOf(loc), lm = cat === "landmark", P = PIN_GLASS[cat], g = c.getContext("2d");
   const cx = 64, cy = 62, r = 46, lit = Math.min(1, 0.45 * h + a), alpha = Math.min(0.96, 0.78 + 0.06 * h + 0.16 * a);
   const body = new Path2D();
   body.arc(cx, cy, r, 0, Math.PI * 2); body.moveTo(cx - 24, cy + 36); body.lineTo(cx + 24, cy + 36); body.lineTo(cx, 154); body.closePath();
@@ -1593,20 +1555,16 @@ function makePinTexture(loc) {
 }
 
 function buildPin(loc) {
-  const group = new THREE.Group(), spriteMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
-  const tex = makePinTexture(loc);
-  spriteMat.map = tex;
+  const group = new THREE.Group(), tex = makePinTexture(loc);
+  const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
   const sprite = new THREE.Sprite(spriteMat);
   sprite.center.set(0.5, 0); sprite.renderOrder = 10; sprite.userData.id = loc.id;
   group.add(sprite);
   return { group, sprite, spriteMat, tex, lvl: { h: 0, a: 0 }, tgt: { h: 0, a: 0 }, state: "idle" };
 }
 
-// "Selected" only exists while the place card is open; closing the card returns the map to its neutral state.
 const selectedId = () => (state.cardOpen ? state.activeId : null);
-
 const isGuide = (id) => state.destIds.includes(id) || (state.destIds.length > 0 && id === state.activeId);
-
 const isHot = (id) => id !== selectedId() && (id === hoverId || id === previewId);
 
 function applyPinTexture(p, loc) {
@@ -1617,13 +1575,11 @@ function applyPinTexture(p, loc) {
   p.spriteMat.depthTest = st !== "active";
 }
 
+const pinRank = (id) => (id === selectedId() ? 4 : 0) + (isGuide(id) ? 3 : 0) + (isHot(id) ? 2 : 0) + (categoryOf(locById.get(id)) === "landmark" ? 1 : 0);
+
 function resolvePinOverlap() {
   const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight, v = new THREE.Vector3();
-  const order = [...pins.keys()].sort((a, b) => {
-    const sa = (a === selectedId() ? 4 : 0) + (isGuide(a) ? 3 : 0) + (isHot(a) ? 2 : 0) + (categoryOf(locById.get(a)) === "landmark" ? 1 : 0);
-    const sb = (b === selectedId() ? 4 : 0) + (isGuide(b) ? 3 : 0) + (isHot(b) ? 2 : 0) + (categoryOf(locById.get(b)) === "landmark" ? 1 : 0);
-    return sb - sa || a - b;
-  });
+  const order = [...pins.keys()].sort((a, b) => pinRank(b) - pinRank(a) || a - b);
   const placed = [], rad = PIN_PX * 0.55;
   order.forEach((id) => {
     const p = pins.get(id);
@@ -1697,7 +1653,7 @@ export function updateVisualState() {
     p.targetOpacity = matches(locById.get(id)) ? 1 : 0.16;
     p.keep = isSel || isGuide(id);
     applyPinTexture(p, locById.get(id));
-    p.build.mats.forEach((m) => m.emissive && m.emissive.setHex(isSel ? 0x3a2208 : 0));
+    p.mats.forEach((m) => m.emissive && m.emissive.setHex(isSel ? 0x3a2208 : 0));
   });
   rebuildPaths();
   syncHover();
@@ -1713,8 +1669,6 @@ function obliqueDir(len, aspect = camera ? camera.aspect : 2) {
   return new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)).multiplyScalar(len);
 }
 
-// The part of the viewport the interface leaves free: below the brand/search/filter stack, above the dock, and clear of the place card
-// (beside it on wide screens, above it when it becomes a bottom sheet on narrow ones).
 function safeViewport() {
   const vw = window.innerWidth, vh = window.innerHeight;
   let top = vh * 0.14, bottom = vh * 0.9, left = 0, right = vw;
@@ -1730,7 +1684,6 @@ function safeViewport() {
   return { vw, vh, left, right, top, bottom };
 }
 
-// What the composition is built around: the Main Campus boundary (ground and roof height) plus the roofs of its buildings.
 function campusFramePoints() {
   if (campusPts) return campusPts;
   const pts = [];
@@ -1739,7 +1692,6 @@ function campusFramePoints() {
   return (campusPts = pts);
 }
 
-// Offsets a look-at point so that `point` lands in the middle of the unobstructed viewport instead of the middle of the screen.
 function lookTargetFor(point, dir, dist) {
   const s = safeViewport(), fwd = dir.clone().negate().normalize();
   const cx = ((s.left + s.right) / 2 / s.vw) * 2 - 1, cy = 1 - ((s.top + s.bottom) / 2 / s.vh) * 2;
@@ -1756,7 +1708,7 @@ function orbitHomePose(aspect = camera.aspect) {
   const s = safeViewport();
   const l = (s.left / s.vw) * 2 - 1, r = (s.right / s.vw) * 2 - 1, t = 1 - (s.top / s.vh) * 2, b = 1 - (s.bottom / s.vh) * 2;
   const cx = (l + r) / 2, cy = (t + b) / 2, hw = ((r - l) / 2) * fill[0], hh = ((t - b) / 2) * fill[1];
-  // Markers may sit just outside the campus boundary, but their pins must still clear the interface.
+
   const l2 = l + (2 * PIN_PX * 0.5) / s.vw, r2 = r - (2 * PIN_PX * 0.5) / s.vw, t2 = t - (2 * (PIN_PX * 1.25 + 6)) / s.vh, b2 = b;
   const pts = campusFramePoints(), tips = [...pins.values()].map((p) => p.worldPos), q = new THREE.Vector3();
   const focus = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
@@ -1816,8 +1768,6 @@ function setFogEnabled(on) {
   scene.fog.far = on ? 760 : 2e6;
 }
 
-// Depth precision: a fixed 0.12 near plane leaves only ~0.3 units of depth resolution at campus-overview distances, so thin
-// ground layers and coplanar surfaces z-fight and shimmer. Scale the near plane with how far the camera is from the ground.
 function updateDepthRange() {
   const reach = Math.min(camera.position.distanceTo(controls.target), Math.max(camera.position.y, 1) * 2);
   const near = THREE.MathUtils.clamp(reach * 0.012, 0.12, 2.4);
@@ -1888,23 +1838,19 @@ function walkingEye(a) {
   return { eye, target: eye.clone().addScaledVector(dir, 0.5) };
 }
 
-function setMode(mode, opts = {}) {
-  const prev = state.mode;
+function setMode(mode) {
   state.mode = mode;
   syncDock();
   if (!ready) return;
   setFogEnabled(mode !== "topdown");
-  const a = activeBase();
   applyLimits("free");
-  if (mode === "orbit") {
-    if (prev === "topdown" || prev === "walking" || opts.force) goHome(950);
-    else applyLimits("orbit");
-  } else if (mode === "topdown") {
+  if (mode === "orbit") goHome(950);
+  else if (mode === "topdown") {
     const p = topDownPose();
     setCameraFar(Math.max(900, p.height * 2.5));
     flyTo(p.pos, p.target, 950, () => applyLimits("topdown"));
   } else if (mode === "walking") {
-    const w = walkingEye(a);
+    const w = walkingEye(activeBase());
     flyTo(w.eye, w.target, 1100, () => applyLimits("walking"));
     showToast("Drag to look around. Use W A S D or the arrow keys to move.", 3200);
   }
@@ -1945,7 +1891,6 @@ function zoomBy(factor) {
 }
 
 const zoomIn = () => zoomBy(1 / ZOOM_STEP);
-
 const zoomOut = () => zoomBy(ZOOM_STEP);
 
 function syncZoomButtons() {
@@ -1966,7 +1911,7 @@ export function syncDock() {
 export function bindCameraControls({ onEscape }) {
   document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.mode === state.mode && b.dataset.mode !== "topdown") return;
-    setMode(b.dataset.mode, { force: true });
+    setMode(b.dataset.mode);
   }));
 
   dom.zoomIn.addEventListener("click", zoomIn);
@@ -1982,9 +1927,7 @@ export function bindCameraControls({ onEscape }) {
 }
 
 const raycaster = typeof THREE !== "undefined" ? new THREE.Raycaster() : null;
-
 const ndc = typeof THREE !== "undefined" ? new THREE.Vector2() : null;
-
 const tipV = new THREE.Vector3();
 
 function nearestPin(cx, cy, slop) {
@@ -2012,7 +1955,6 @@ function pickAt(cx, cy, slop = 0) {
   return slop ? nearestPin(cx, cy, slop) : null;
 }
 
-// Hover is only light assistance: the marker lifts and a name-only tooltip follows it. Everything else lives in the place card.
 function setHover(id) {
   if (id === hoverId) return;
   hoverId = id;
@@ -2027,7 +1969,6 @@ function syncHover() {
   renderTooltip();
 }
 
-// Highlights a marker without a tooltip, for directory hover and keyboard focus.
 export function previewLocation(id) {
   const next = id != null && locById.has(id) ? id : null;
   if (next === previewId) return;
@@ -2095,7 +2036,7 @@ export function initScene({ onSelectLocation }) {
     pin.group.position.set(base.x, (anchor + 0.5) * M, base.z);
     scene.add(pin.group);
     pickables.push(pin.sprite);
-    pins.set(loc.id, { ...pin, build: { mats: r.mats.concat(LOC_GROUND_MATS[loc.id] || []) }, base, worldPos: pin.group.position, scale: 1, opacity: 1, targetOpacity: 1, collapsed: false, keep: false });
+    pins.set(loc.id, { ...pin, mats: r.mats.concat(LOC_GROUND_MATS[loc.id] || []), base, worldPos: pin.group.position, scale: 1, opacity: 1, targetOpacity: 1, collapsed: false, keep: false });
   });
 
   pathGroup = new THREE.Group();
@@ -2132,7 +2073,6 @@ export function initScene({ onSelectLocation }) {
   window.addEventListener("resize", onResize);
   ready = true;
 
-  // Opening shot: ease in from a slightly wider frame onto the same composition Orbit and Reset return to.
   const home = orbitHomePose();
   if (reduceMotion) {
     camera.position.copy(home.pos);
