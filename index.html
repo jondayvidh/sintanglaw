@@ -29,38 +29,38 @@
     </div>
 
     <div class="topnav">
-    <div class="nav-left">
-      <header class="brand-card glass">
-        <h1>Sintanglaw</h1>
-      </header>
-      <label class="search-pill glass">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-        <input type="search" id="locationSearch" placeholder="Search locations" autocomplete="off" aria-label="Search locations" />
-      </label>
-      <div class="chips" id="filterMenu" role="group" aria-label="Filter locations by category">
-        <button type="button" class="chip-btn glass" data-filter="all" aria-pressed="true">All</button>
-        <button type="button" class="chip-btn glass" data-filter="academic" aria-pressed="false">Academic</button>
-        <button type="button" class="chip-btn glass" data-filter="landmark" aria-pressed="false">Landmarks</button>
-      </div>
-    </div>
-
-    <div class="discovery">
-      <button id="sidebarToggleBtn" class="panel-toggle glass" type="button" aria-expanded="false" aria-controls="panelBody">
-        <span class="panel-title">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
-          Directory
-        </span>
-        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-      </button>
-
-      <aside class="panel glass glass-panel is-collapsed" id="infoPanel" aria-label="Location directory and details">
-        <div class="panel-body" id="panelBody">
-          <div class="dir-head"><span>All locations</span><span class="panel-count" id="locationCounter">0 locations</span></div>
-          <div id="directoryList" class="directory-list" role="list"></div>
-          <p class="panel-note">Select a flag to draw a guide line to that location.</p>
+      <div class="nav-left">
+        <header class="brand-card glass">
+          <h1>Sintanglaw</h1>
+        </header>
+        <label class="search-pill glass">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+          <input type="search" id="locationSearch" placeholder="Search locations" autocomplete="off" aria-label="Search locations" />
+        </label>
+        <div class="chips" id="filterMenu" role="group" aria-label="Filter locations by category">
+          <button type="button" class="chip-btn glass" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="chip-btn glass" data-filter="academic" aria-pressed="false">Academic</button>
+          <button type="button" class="chip-btn glass" data-filter="landmark" aria-pressed="false">Landmarks</button>
         </div>
-      </aside>
-    </div>
+      </div>
+
+      <div class="discovery">
+        <button id="sidebarToggleBtn" class="panel-toggle glass" type="button" aria-expanded="false" aria-controls="panelBody">
+          <span class="panel-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+            Directory
+          </span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+
+        <aside class="panel glass glass-panel is-collapsed" id="infoPanel" aria-label="Location directory and details">
+          <div class="panel-body" id="panelBody">
+            <div class="dir-head"><span>All locations</span><span class="panel-count" id="locationCounter">0 locations</span></div>
+            <div id="directoryList" class="directory-list" role="list"></div>
+            <p class="panel-note">Select a flag to draw a guide line to that location.</p>
+          </div>
+        </aside>
+      </div>
     </div>
 
     <aside class="place-card glass glass-panel is-hidden" id="placeCard" aria-label="Location details">
