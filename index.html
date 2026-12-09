@@ -25,7 +25,7 @@
     <div class="scene-host" id="sceneHost"></div>
     <div class="scene-fallback glass glass-panel" id="sceneFallback" hidden>
       <h2>3D view unavailable</h2>
-      <p id="sceneFallbackText">The 3D engine could not start. Check your connection and that WebGL is enabled, then reload.</p>
+      <p id="sceneFallbackText">The 3D map couldn’t load. Check your connection and make sure WebGL is enabled, then reload the page.</p>
     </div>
 
     <div class="topnav">
@@ -35,7 +35,7 @@
       </header>
       <label class="search-pill glass">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-        <input type="search" id="locationSearch" placeholder="Search location..." autocomplete="off" aria-label="Search locations" />
+        <input type="search" id="locationSearch" placeholder="Search locations" autocomplete="off" aria-label="Search locations" />
       </label>
       <div class="chips" id="filterMenu" role="group" aria-label="Filter locations by category">
         <button type="button" class="chip-btn glass" data-filter="all" aria-pressed="true">All</button>
@@ -55,9 +55,9 @@
 
       <aside class="panel glass glass-panel is-collapsed" id="infoPanel" aria-label="Location directory and details">
         <div class="panel-body" id="panelBody">
-          <div class="dir-head"><span>All locations<span class="panel-count" id="locationCounter">0 locations</span></span><span class="dir-hint">Flag = draw guide line</span></div>
+          <div class="dir-head"><span>All locations</span><span class="panel-count" id="locationCounter">0 locations</span></div>
           <div id="directoryList" class="directory-list" role="list"></div>
-          <p class="panel-note">Building volumes are generated placeholders positioned at each marker; they are not surveyed models.</p>
+          <p class="panel-note">Select a flag to draw a guide line to that location.</p>
         </div>
       </aside>
     </div>
