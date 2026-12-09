@@ -1,4 +1,4 @@
-import { BLOCKS, CONTEXT_BLOCKS, COURT_LAYOUT, IMAGE_HEIGHT, IMAGE_WIDTH, M, METERS_PER_PX, PEDESTRIAN_LINKS, SITE_OFFSETS, SPECIAL_R, STREET_WALL, TREE_DATA, WORLD_H, WORLD_W, applySiteOffset, campusLocations, categoryOf, locById, pxToM } from "./locations.js";
+import { BLOCKS, CONTEXT_BLOCKS, COURT_LAYOUT, IMAGE_HEIGHT, IMAGE_WIDTH, M, MAIN_CAMPUS_POLY, METERS_PER_PX, OFF_CAMPUS_IDS, PEDESTRIAN_LINKS, SITE_OFFSETS, SPECIAL_R, STREET_WALL, TREE_DATA, WORLD_H, WORLD_W, applySiteOffset, campusLocations, categoryOf, locById, pxToM } from "./locations.js";
 import { matches, state } from "./appState.js";
 import { dom, reduceMotion, showToast } from "./dom.js";
 
@@ -23,13 +23,16 @@ const pointer = { x: 0, y: 0, moved: false, downX: 0, downY: 0, inside: false };
 const MIN_ZOOM_DISTANCE = 8;
 const MAX_ZOOM_DISTANCE = 230;
 const ZOOM_STEP = 1.6;
-const PATH_COLORS = [0xf1b434, 0xffffff, 0xb87333];
+const PATH_COLORS = [0xffffff, 0xd5d9df, 0xa4abb5];
 
 const ORBIT_VIEW = {
   azimuth: -30,
-  elevation: 14,
-  frame: { x: 0.9, top: 0.62, bottom: -0.78 },
-  maxDistance: MAX_ZOOM_DISTANCE * 0.85
+  elevation: 24,
+  elevationWide: 30,
+  frame: { x: 0.8, top: 0.56, bottom: -0.6 },
+  framePortrait: { x: 0.92, top: 0.5, bottom: -0.46 },
+  focusShift: 0.1,
+  maxDistance: MAX_ZOOM_DISTANCE * 0.98
 };
 
 function toWorld(c) {
@@ -151,25 +154,28 @@ function makeDashTexture() {
 }
 
 const FACADE = {
-  balcony:   { tw: 4.2, th: 3.4, wall: "#e4d8c2", win: "balcony", frame: "#5b3b2e", glass: "#27323b", accent: "#f4eee2", rail: "#7a2f27" },
-  redlab:    { tw: 3.2, th: 3.4, wall: "#a63a2e", win: "punched", frame: "#f4efe6", glass: "#2a3640", accent: "#f4efe6", ww: 0.62, wh: 0.5 },
-  whitemod:  { tw: 4.0, th: 3.5, wall: "#ecebe6", win: "ribbon", frame: "#4d555b", glass: "#34414a", accent: "#d6d4cd" },
-  terracotta:{ tw: 4.0, th: 3.4, wall: "#dcd7cc", win: "ribbon", frame: "#3c3f42", glass: "#2b343c", band: "#c4602f", accent: "#e8e3d8" },
-  colonial:  { tw: 3.6, th: 3.4, wall: "#e8d9a8", win: "shutter", frame: "#f6f1e7", glass: "#33414a", accent: "#f6f1e7" },
-  greypunch: { tw: 3.4, th: 3.3, wall: "#c9c7c2", win: "punched", frame: "#3b3f43", glass: "#2d3943", accent: "#9a8f88", ww: 0.55, wh: 0.5 },
-  pinkhouse: { tw: 3.6, th: 3.4, wall: "#d9a79a", win: "punched", frame: "#f5efe8", glass: "#2e3a43", accent: "#f5efe8", ww: 0.5, wh: 0.55 },
-  cream:     { tw: 3.8, th: 3.4, wall: "#e9dfc9", win: "ribbon", frame: "#7a2d28", glass: "#2d3944", accent: "#f4ede0" },
-  louver:    { tw: 3.6, th: 3.4, wall: "#e7e2d4", win: "louver", frame: "#58625c", glass: "#40524f", accent: "#f2eee3" },
-  brick:     { tw: 3.0, th: 3.2, wall: "#9b4a35", win: "punched", frame: "#2f2a28", glass: "#2c3a42", accent: "#d9c9b2", ww: 0.5, wh: 0.6 },
-  shop:      { tw: 3.0, th: 3.4, wall: "#d8d0c0", win: "shopfront", frame: "#262626", glass: "#3a4a52", accent: "#f3efe6" },
-  heritage:  { tw: 3.4, th: 3.3, wall: "#c9a45a", win: "capiz", frame: "#4a2f1c", glass: "#d8d0b8", accent: "#e9dfc7" },
-  esrc:      { tw: 4.5, th: 3.6, wall: "#b8bab9", win: "steelframe", frame: "#8f2a22", glass: "#2c3a43", accent: "#8f2a22" },
-  orange:    { tw: 3.6, th: 3.4, wall: "#c9cfc9", win: "ribbon", frame: "#2d3a36", glass: "#2a3e42", accent: "#e9e5d8" },
-  kubo:      { tw: 2.0, th: 2.4, wall: "#5f9a98", win: "kubo", frame: "#3b4a45", glass: "#2c3a38", accent: "#7bb0ab" },
-  whitehall: { tw: 5.0, th: 4.0, wall: "#e6e1d6", win: "blank", frame: "#8a8f92", glass: "#3a464e", accent: "#d2cdc2" },
-  whitered:  { tw: 3.8, th: 3.4, wall: "#efece6", win: "whitered", frame: "#a02f2b", glass: "#2c3944", accent: "#a02f2b" },
-  awning:    { tw: 3.6, th: 3.3, wall: "#a9a39a", win: "awning", frame: "#3b4a3c", glass: "#2d3942", accent: "#46604a" },
-  condo:     { tw: 3.3, th: 3.2, wall: "#d3d0cb", win: "punched", frame: "#3b3f43", glass: "#2d3943", accent: "#8f3a2f", ww: 0.5, wh: 0.48 },
+  balcony:   { tw: 4.2, th: 3.4, wall: "#d7dadd", win: "balcony", frame: "#3f454c", glass: "#27323b", accent: "#eef0f2", rail: "#59606a" },
+  redlab:    { tw: 3.2, th: 3.4, wall: "#8d949c", win: "punched", frame: "#eef0f2", glass: "#2a3640", accent: "#eef0f2", ww: 0.62, wh: 0.5 },
+  whitemod:  { tw: 4.0, th: 3.5, wall: "#e9ecef", win: "ribbon", frame: "#454c54", glass: "#2f3b45", accent: "#cfd4d9" },
+  terracotta:{ tw: 4.0, th: 3.4, wall: "#d9dde1", win: "ribbon", frame: "#383c41", glass: "#2b343c", band: "#7b838c", accent: "#e6e9ec" },
+  colonial:  { tw: 3.6, th: 3.4, wall: "#e1e4e7", win: "shutter", frame: "#f3f5f6", glass: "#33414a", accent: "#f3f5f6" },
+  greypunch: { tw: 3.4, th: 3.3, wall: "#c3c8cd", win: "punched", frame: "#383d42", glass: "#2d3943", accent: "#8f969d", ww: 0.55, wh: 0.5 },
+  pinkhouse: { tw: 3.6, th: 3.4, wall: "#b9bec4", win: "punched", frame: "#f1f3f4", glass: "#2e3a43", accent: "#f1f3f4", ww: 0.5, wh: 0.55 },
+  cream:     { tw: 3.8, th: 3.4, wall: "#e3e6e9", win: "ribbon", frame: "#4a5057", glass: "#2d3944", accent: "#f2f4f5" },
+  louver:    { tw: 3.6, th: 3.4, wall: "#dfe3e6", win: "louver", frame: "#4e575f", glass: "#3a4852", accent: "#eff1f3" },
+  brick:     { tw: 3.0, th: 3.2, wall: "#8a9097", win: "punched", frame: "#2b2f33", glass: "#2c3a42", accent: "#cfd3d7", ww: 0.5, wh: 0.6 },
+  shop:      { tw: 3.0, th: 3.4, wall: "#d3d7db", win: "shopfront", frame: "#23262a", glass: "#394852", accent: "#f1f3f4" },
+  heritage:  { tw: 3.4, th: 3.3, wall: "#c8ccd0", win: "capiz", frame: "#3e434a", glass: "#cfd4d8", accent: "#e8ebed" },
+  esrc:      { tw: 4.5, th: 3.6, wall: "#aeb3b8", win: "steelframe", frame: "#4a5057", glass: "#2c3a43", accent: "#4a5057" },
+  orange:    { tw: 3.6, th: 3.4, wall: "#c3c9ce", win: "ribbon", frame: "#2c343a", glass: "#2b3c46", accent: "#e6e9ec" },
+  kubo:      { tw: 2.0, th: 2.4, wall: "#9ea5ab", win: "kubo", frame: "#3b4348", glass: "#2c363c", accent: "#b8bec3" },
+  whitehall: { tw: 5.0, th: 4.0, wall: "#e4e7ea", win: "blank", frame: "#868c93", glass: "#3a464e", accent: "#cfd3d7" },
+  whitered:  { tw: 3.8, th: 3.4, wall: "#eceff1", win: "whitered", frame: "#40474f", glass: "#2c3944", accent: "#40474f" },
+  awning:    { tw: 3.6, th: 3.3, wall: "#a7acb2", win: "awning", frame: "#353c43", glass: "#2d3942", accent: "#4a525a" },
+  condo:     { tw: 3.3, th: 3.2, wall: "#cdd1d5", win: "punched", frame: "#383d42", glass: "#2d3943", accent: "#5c636b", ww: 0.5, wh: 0.48 },
+  ctxA:      { tw: 3.4, th: 3.3, wall: "#9aa1a8", win: "punched", frame: "#2e343a", glass: "#2d3943", accent: "#b3b9bf", ww: 0.5, wh: 0.5 },
+  ctxB:      { tw: 4.0, th: 3.5, wall: "#adb3b9", win: "ribbon", frame: "#3a4046", glass: "#2f3b45", accent: "#c5cad0" },
+  ctxC:      { tw: 3.6, th: 3.4, wall: "#8b9299", win: "louver", frame: "#2c3238", glass: "#33444d", accent: "#aab0b6" },
 };
 
 const TEX = {};
@@ -210,7 +216,7 @@ function facadeTex(name) {
   const st = FACADE[name], PPM = 64, W = Math.round(st.tw * PPM), H = Math.round(st.th * PPM);
   const T = triCanvas(W, H, st.wall, 128, 222), { m, bm, rm, R } = T, rnd = seeded(name.split("").reduce((a, c) => a + c.charCodeAt(0), 7));
   const glass = (x, y, w, h) => {
-    const gr = m.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, "#6f8190"); gr.addColorStop(0.35, st.glass); gr.addColorStop(1, "#1b242b");
+    const gr = m.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, "#8397a8"); gr.addColorStop(0.35, st.glass); gr.addColorStop(1, "#1b242b");
     m.fillStyle = gr; m.fillRect(x, y, w, h);
     bm.fillStyle = "rgb(30,30,30)"; bm.fillRect(x, y, w, h);
     rm.fillStyle = "rgb(0,38,0)"; rm.fillRect(x, y, w, h);
@@ -219,7 +225,7 @@ function facadeTex(name) {
     R(x - 4, y - 4, w + 8, h + 8, st.frame, 200, 150); glass(x, y, w, h);
     for (let i = 1; i <= mull; i++) R(x + (w * i) / (mull + 1) - 1.5, y, 3, h, st.frame, 205, 150);
     R(x - 6, y + h + 4, w + 12, 5, st.accent || "#ddd", 235, 215);
-    const sg = m.createLinearGradient(0, y + h + 9, 0, y + h + 9 + 24); sg.addColorStop(0, "rgba(40,32,26,0.22)"); sg.addColorStop(1, "rgba(40,32,26,0)"); m.fillStyle = sg; m.fillRect(x, y + h + 9, w, 24);
+    const sg = m.createLinearGradient(0, y + h + 9, 0, y + h + 9 + 24); sg.addColorStop(0, "rgba(30,34,40,0.22)"); sg.addColorStop(1, "rgba(30,34,40,0)"); m.fillStyle = sg; m.fillRect(x, y + h + 9, w, 24);
   };
   const kind = st.win;
   if (kind === "punched" || kind === "louver" || kind === "awning") {
@@ -230,7 +236,7 @@ function facadeTex(name) {
   } else if (kind === "ribbon" || kind === "whitered") {
     const y = H * 0.27, h = H * 0.44, pier = W * 0.06;
     if (st.band) R(0, H * 0.82, W, H * 0.16, st.band, 150, 200);
-    R(pier, y - 5, W - 2 * pier, h + 10, kind === "whitered" ? "#a02f2b" : st.frame, 200, 150);
+    R(pier, y - 5, W - 2 * pier, h + 10, st.frame, 200, 150);
     glass(pier + 4, y, W - 2 * pier - 8, h);
     for (let k = 1; k < 3; k++) R(pier + ((W - 2 * pier) * k) / 3 - 1.5, y, 3, h, st.frame, 205, 150);
     if (kind === "ribbon") R(0, y + h + 6, W, 5, st.accent, 230, 215);
@@ -238,18 +244,18 @@ function facadeTex(name) {
     const x = W * 0.2, w = W * 0.6, y = H * 0.1, h = H * 0.58;
     R(x - 5, y - 5, w + 10, h + 10, st.frame, 200, 150); glass(x, y, w, h); R(x + w / 2 - 2, y, 4, h, st.frame, 205, 150);
     R(0, H * 0.7, W, H * 0.27, st.rail, 168, 150);
-    for (let k = 0; k < 22; k++) R((W * (k + 0.5)) / 22 - 1, H * 0.7, 2, H * 0.27, "#5a201b", 210, 140);
+    for (let k = 0; k < 22; k++) R((W * (k + 0.5)) / 22 - 1, H * 0.7, 2, H * 0.27, "#4a515a", 210, 140);
     R(0, H * 0.67, W, 5, st.accent, 230, 210);
     R(0, H * 0.97, W, H * 0.03, st.accent, 235, 215);
   } else if (kind === "shutter") {
     const ww = W * 0.34, wh = H * 0.52, x = (W - ww) / 2, y = H * 0.18;
     win(x, y, ww, wh, 1);
-    [x - ww * 0.52, x + ww * 1.02].forEach((sx) => { R(sx, y - 2, ww * 0.5, wh + 4, st.frame, 190, 190); for (let k = 0; k < 14; k++) R(sx + 2, y + (k * wh) / 14, ww * 0.5 - 4, 2, "#d8d2c4", 120, 200); });
+    [x - ww * 0.52, x + ww * 1.02].forEach((sx) => { R(sx, y - 2, ww * 0.5, wh + 4, st.frame, 190, 190); for (let k = 0; k < 14; k++) R(sx + 2, y + (k * wh) / 14, ww * 0.5 - 4, 2, "#d5d9dd", 120, 200); });
   } else if (kind === "shopfront") {
     R(W * 0.05, H * 0.12, W * 0.9, H * 0.72, st.frame, 200, 150); glass(W * 0.07, H * 0.14, W * 0.86, H * 0.68);
     R(W * 0.48, H * 0.14, 4, H * 0.68, st.frame, 205, 150); R(0, H * 0.02, W, H * 0.09, st.accent, 215, 200);
   } else if (kind === "capiz") {
-    R(0, H * 0.64, W, H * 0.36, "#b79456", 150, 200);
+    R(0, H * 0.64, W, H * 0.36, "#9aa1a8", 150, 200);
     R(W * 0.06, H * 0.14, W * 0.88, H * 0.44, st.frame, 195, 190);
     for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) R(W * 0.08 + i * (W * 0.84) / 6, H * 0.16 + j * (H * 0.4) / 3, (W * 0.84) / 6 - 4, (H * 0.4) / 3 - 4, st.glass, 110, 70);
   } else if (kind === "steelframe") {
@@ -257,10 +263,10 @@ function facadeTex(name) {
     for (let k = 0; k <= 3; k++) R((k * W) / 3 - 3, 0, 6, H, st.frame, 205, 110);
     R(W * 0.06, H * 0.28, W * 0.38, H * 0.42, st.glass, 30, 38); R(W * 0.56, H * 0.28, W * 0.38, H * 0.42, st.glass, 30, 38);
   } else if (kind === "kubo") {
-    for (let k = 0; k < 20; k++) R((k * W) / 20, 0, 1.5, H, "#3d6b69", 90, 200);
+    for (let k = 0; k < 20; k++) R((k * W) / 20, 0, 1.5, H, "#59636b", 90, 200);
     R(W * 0.3, H * 0.28, W * 0.4, H * 0.42, st.frame, 190, 190); R(W * 0.34, H * 0.32, W * 0.32, H * 0.34, st.glass, 110, 100);
   } else if (kind === "blank") {
-    for (let k = 1; k < 4; k++) R((k * W) / 4 - 1, 0, 2, H, "#b9b4a8", 100, 230);
+    for (let k = 1; k < 4; k++) R((k * W) / 4 - 1, 0, 2, H, "#b3b8bd", 100, 230);
     R(0, H * 0.96, W, H * 0.04, st.accent, 220, 220);
   }
   if (name === "terracotta") R(0, 0, W, 6, st.band, 150, 200);
@@ -271,8 +277,8 @@ function facadeTex(name) {
 function roofTex(kind) {
   if (TEX["r:" + kind]) return TEX["r:" + kind];
   const S = 128, rnd = seeded(kind.length * 977 + kind.charCodeAt(0));
-  const cfg = { maroon: ["#8a2f29", "#a8413a", "#6a221e", "rib"], pinkred: ["#9c4c49", "#b3605c", "#7a3835", "rib"], redtrim: ["#8f2f2d", "#a84743", "#6e2423", "rib"], steel: ["#9aa0a3", "#b6bcbf", "#7b8184", "rib"],
-    clay: ["#9a432e", "#b45a40", "#6e2f20", "tile"], thatch: ["#4b3a26", "#6a553a", "#2d2216", "thatch"], tent: ["#dcdad4", "#f1efe9", "#9b9a95", "tent"] }[kind];
+  const cfg = { maroon: ["#7d8186", "#979ca1", "#5f6368", "rib"], pinkred: ["#8b8f94", "#a5a9ae", "#6c7075", "rib"], redtrim: ["#767a80", "#90949a", "#585c62", "rib"], steel: ["#9aa0a3", "#b6bcbf", "#7b8184", "rib"],
+    clay: ["#7a8087", "#939aa1", "#585e65", "tile"], thatch: ["#4a4e54", "#686d74", "#2c2f34", "thatch"], tent: ["#dcdad4", "#f1efe9", "#9b9a95", "tent"] }[kind];
   const T = triCanvas(S, S, cfg[0], 128, 175), { m, bm, R } = T;
   if (cfg[3] === "rib") for (let k = 0; k < 8; k++) { const x = (k * S) / 8; R(x, 0, S / 16, S, cfg[1], 205, 130); R(x + S / 16, 0, S / 24, S, cfg[2], 60, 190); }
   if (cfg[3] === "tile") for (let r = 0; r < 8; r++) for (let c = 0; c < 6; c++) { const x = c * (S / 6) + (r % 2) * (S / 12), y = r * (S / 8); R(x + 1, y + 1, S / 6 - 2, S / 8 - 2, rnd() < 0.5 ? cfg[0] : cfg[1], 170 + rnd() * 30, 170); R(x, y + S / 8 - 3, S / 6, 3, cfg[2], 40, 200); }
@@ -287,27 +293,27 @@ function surfTex(name) {
   if (TEX["s:" + name]) return TEX["s:" + name];
   const S = 256, rnd = seeded(name.length * 313 + name.charCodeAt(1) * 17);
   const P = {
-    concrete: ["#b7b3aa", 225, 900], pavement: ["#a9a79e", 238, 1200], track: ["#765344", 220, 900], trackMark: ["#b08a6c", 205, 240], concreteWhite: ["#dcd9d2", 215, 600], plinth: ["#7d7a73", 230, 900], trim: ["#e7e4dc", 215, 400], canopy: ["#d0ccc2", 215, 500], column: ["#cdc8be", 215, 400],
-    columnred: ["#8f2a22", 200, 300], slab: ["#d9d5cc", 215, 400], ceiling: ["#8e8a84", 235, 500], soffit: ["#b8afa2", 235, 500], roofflat: ["#6f6d68", 240, 1800], stagefloor: ["#8a857c", 220, 700],
+    concrete: ["#b4b8bd", 225, 900], pavement: ["#a7abb0", 238, 1200], track: ["#585e66", 220, 900], trackMark: ["#a4abb4", 205, 240], concreteWhite: ["#dbdee1", 215, 600], plinth: ["#686d74", 230, 900], trim: ["#e6e8eb", 215, 400], canopy: ["#cdd1d5", 215, 500], column: ["#cacdd1", 215, 400],
+    columnred: ["#3a3f46", 200, 300], slab: ["#d7dade", 215, 400], ceiling: ["#8b9096", 235, 500], soffit: ["#b3b7bc", 235, 500], roofflat: ["#6b6f75", 240, 1800], stagefloor: ["#8a857c", 220, 700],
     stepconcrete: ["#a9a69f", 225, 700], seat: ["#52667a", 160, 500], coping: ["#cfcbc2", 200, 400], curb: ["#a7a49c", 230, 700], tower: ["#9b9a95", 235, 1100], obelisk: ["#ecebe5", 210, 200],
-    muralwall: ["#c0604a", 225, 700], wallred: ["#a8372e", 220, 600], pylon: ["#e3e0d6", 190, 300], signplate: ["#4a4034", 150, 200], wood: ["#7a5a3a", 215, 500], darkstone: ["#3b3b39", 215, 600],
-    stone: ["#8d8a80", 225, 1200], tile: ["#2f86a8", 120, 300], deckpink: ["#b97a6b", 200, 600], courtred: ["#c0562f", 215, 700], pavers: ["#a88f84", 215, 600], brick: ["#a04a38", 215, 400],
-    backboard: ["#f2f2ee", 150, 100], metal: ["#8d9296", 120, 200], solar: ["#1b2a4a", 90, 100], rail: ["#7a2f27", 190, 200], whitefence: ["#f0eee8", 190, 100], door: ["#18222a", 70, 0], glassdoor: ["#18222a", 70, 0],
+    muralwall: ["#7d848c", 225, 700], wallred: ["#4a515a", 220, 600], pylon: ["#e3e0d6", 190, 300], signplate: ["#4a4034", 150, 200], wood: ["#6f747b", 215, 500], darkstone: ["#3b3b39", 215, 600],
+    stone: ["#8d8a80", 225, 1200], tile: ["#6f7e8a", 120, 300], deckpink: ["#8d939a", 200, 600], courtred: ["#4d555e", 215, 700], pavers: ["#9ba0a6", 215, 600], brick: ["#8a9097", 215, 400],
+    backboard: ["#f2f2ee", 150, 100], metal: ["#8d9296", 120, 200], solar: ["#1b2a4a", 90, 100], rail: ["#59606a", 190, 200], whitefence: ["#f0eee8", 190, 100], door: ["#18222a", 70, 0], glassdoor: ["#18222a", 70, 0],
     skyglass: ["#1d2d38", 60, 0], water: ["#5fb6c0", 40, 0], void: ["#1c2125", 240, 0], relief: ["#3a3832", 170, 500],
-    asphalt: ["#454548", 236, 1800], roadline: ["#ece7d6", 200, 100], roadyellow: ["#e2ad2e", 200, 100],
+    asphalt: ["#454548", 236, 1800], roadline: ["#e8eaed", 200, 100], roadyellow: ["#c9cdd2", 200, 100],
   }[name] || ["#b0aca3", 225, 500];
   const SW = name === "signplate" ? 520 : S, SH = name === "signplate" ? 180 : S;
   const T = triCanvas(SW, SH, P[0], 128, P[1]), { m, bm, R } = T;
-  if (name === "brick") for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) { const horiz = (r + c) % 2 === 0, x = c * 16, y = r * 16; m.fillStyle = ["#a04a38", "#8e402f", "#b05640", "#98442f"][(rnd() * 4) | 0]; if (horiz) { m.fillRect(x + 1, y + 1, 14, 6); m.fillRect(x + 1, y + 9, 14, 6); } else { m.fillRect(x + 1, y + 1, 6, 14); m.fillRect(x + 9, y + 1, 6, 14); } }
+  if (name === "brick") for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) { const horiz = (r + c) % 2 === 0, x = c * 16, y = r * 16; m.fillStyle = ["#8a9097", "#7d848b", "#979ea5", "#838990"][(rnd() * 4) | 0]; if (horiz) { m.fillRect(x + 1, y + 1, 14, 6); m.fillRect(x + 1, y + 9, 14, 6); } else { m.fillRect(x + 1, y + 1, 6, 14); m.fillRect(x + 9, y + 1, 6, 14); } }
   if (name === "pavers" || name === "deckpink" || name === "tile" || name === "stepconcrete") { const n = name === "tile" ? 16 : 8, s = S / n; m.strokeStyle = name === "tile" ? "rgba(220,235,240,.5)" : "rgba(60,50,45,.35)"; m.lineWidth = 1.5; for (let k = 0; k <= n; k++) { m.beginPath(); m.moveTo(k * s, 0); m.lineTo(k * s, S); m.stroke(); m.beginPath(); m.moveTo(0, k * s); m.lineTo(S, k * s); m.stroke(); bm.strokeStyle = "#555"; bm.lineWidth = 2; bm.beginPath(); bm.moveTo(k * s, 0); bm.lineTo(k * s, S); bm.stroke(); bm.beginPath(); bm.moveTo(0, k * s); bm.lineTo(S, k * s); bm.stroke(); } }
   if (name === "stone") for (let r = 0; r < 8; r++) for (let c = 0; c < 4; c++) { const x = c * 64 + (r % 2) * 32, y = r * 32; m.strokeStyle = "rgba(40,36,30,.55)"; m.lineWidth = 2; m.strokeRect(x, y, 64, 32); bm.strokeStyle = "#444"; bm.lineWidth = 3; bm.strokeRect(x, y, 64, 32); }
   if (name === "seat") for (let k = 0; k < 16; k++) R(0, k * 16 + 12, S, 3, "#3b4c5c", 90, 190);
-  if (name === "relief") for (let k = 0; k < 60; k++) { m.strokeStyle = rnd() < 0.5 ? "#8d7a52" : "#26241f"; m.lineWidth = 2 + rnd() * 5; m.beginPath(); m.moveTo(rnd() * S, rnd() * S); m.bezierCurveTo(rnd() * S, rnd() * S, rnd() * S, rnd() * S, rnd() * S, rnd() * S); m.stroke(); bm.strokeStyle = rnd() < 0.5 ? "#e0e0e0" : "#202020"; bm.lineWidth = 3 + rnd() * 5; bm.beginPath(); bm.moveTo(rnd() * S, rnd() * S); bm.bezierCurveTo(rnd() * S, rnd() * S, rnd() * S, rnd() * S, rnd() * S, rnd() * S); bm.stroke(); }
-  if (name === "wallred") { R(0, 0, S, S * 0.2, "#f0ece4", 160, 220); R(0, S * 0.2, S, 4, "#7a2620", 100, 220); }
+  if (name === "relief") for (let k = 0; k < 60; k++) { m.strokeStyle = rnd() < 0.5 ? "#8d9096" : "#26241f"; m.lineWidth = 2 + rnd() * 5; m.beginPath(); m.moveTo(rnd() * S, rnd() * S); m.bezierCurveTo(rnd() * S, rnd() * S, rnd() * S, rnd() * S, rnd() * S, rnd() * S); m.stroke(); bm.strokeStyle = rnd() < 0.5 ? "#e0e0e0" : "#202020"; bm.lineWidth = 3 + rnd() * 5; bm.beginPath(); bm.moveTo(rnd() * S, rnd() * S); bm.bezierCurveTo(rnd() * S, rnd() * S, rnd() * S, rnd() * S, rnd() * S, rnd() * S); bm.stroke(); }
+  if (name === "wallred") { R(0, 0, S, S * 0.2, "#eef0f2", 160, 220); R(0, S * 0.2, S, 4, "#3a3f46", 100, 220); }
   if (name === "tower") stains(m, S, S, rnd, 22, 0.22);
   if (name === "courtred") { m.strokeStyle = "rgba(255,255,255,.7)"; m.lineWidth = 3; m.strokeRect(14, 14, S - 28, S - 28); }
   if (name === "solar") { m.strokeStyle = "#5d7aa8"; m.lineWidth = 1; for (let k = 0; k <= 6; k++) { m.beginPath(); m.moveTo((k * S) / 6, 0); m.lineTo((k * S) / 6, S); m.stroke(); m.beginPath(); m.moveTo(0, (k * S) / 6); m.lineTo(S, (k * S) / 6); m.stroke(); } }
-  if (name === "signplate") { m.fillStyle = "#c9a85a"; m.textAlign = "center"; m.font = "800 62px Georgia, serif"; m.fillText("P.U.P. LINEAR PARK", SW / 2, SH / 2 - 8); m.font = "700 42px Georgia, serif"; m.fillText("2009", SW / 2, SH / 2 + 54); }
+  if (name === "signplate") { m.fillStyle = "#e4e7ea"; m.textAlign = "center"; m.font = "800 62px Georgia, serif"; m.fillText("P.U.P. LINEAR PARK", SW / 2, SH / 2 - 8); m.font = "700 42px Georgia, serif"; m.fillText("2009", SW / 2, SH / 2 + 54); }
   speckle(m, SW, SH, rnd, P[2], 0.14); if (P[2] > 300) speckle(m, SW, SH, rnd, P[2] / 3, 0.06, true);
   return (TEX["s:" + name] = pack(T));
 }
@@ -328,7 +334,7 @@ function fenceTex() {
   return (TEX.fence = toTex(c, true));
 }
 
-FACADE.stone = { tw: 3.8, th: 4.4, wall: "#d7c59d", win: "punched", frame: "#6f5a3c", glass: "#2c353b", accent: "#eadfc0", ww: 0.42, wh: 0.62 };
+FACADE.stone = { tw: 3.8, th: 4.4, wall: "#cfd2d6", win: "punched", frame: "#4a4f56", glass: "#2c353b", accent: "#e4e6e9", ww: 0.42, wh: 0.62 };
 
 const ENV_INT = 0.55;
 
@@ -534,7 +540,7 @@ function buildBlock(b, p, seed = 1) {
   const st = FACADE[p.style], fh = p.fh || st.th, tw = st.tw, th = fh;
   const y0 = p.pilotis ? fh : 0, H = p.floors * fh + (p.extraH || 0);
   const wallKey = "wall:" + p.style;
-  const hex = (n) => (n === "accent" ? st.accent : n === "red" ? "#8f2a22" : n === "white" ? "#f4efe6" : n || st.accent);
+  const hex = (n) => (n === "accent" ? st.accent : n === "red" ? "#3a3f46" : n === "white" ? "#f2f4f5" : n || st.accent);
   b.place(x, z, p.rot || 0);
   b.box({ wall: "plinth", top: "plinth" }, 0, 0, W + 0.5, D + 0.5, 0, 0.55, 3, 3, { ao: 1 });
   if (p.pilotis) {
@@ -548,6 +554,11 @@ function buildBlock(b, p, seed = 1) {
   b.box({ wall: wallKey, top: "roofflat" }, 0, 0, W, D, y0, H, tw, th, { noTop: true, uo: p.uo || 0, vo: 0 });
   if (p.bands !== false && p.floors > 1) for (let f = 1; f < p.floors; f++) b.box("trim", 0, 0, W + 0.28, D + 0.28, f * fh - 0.14, f * fh + 0.14, 2, 1, { ao: 1 });
   b.box("trim", 0, 0, W + 0.5, D + 0.5, H - 0.1, H + 0.32, 2, 1, { ao: 1 });
+  if (!p.ctx && !p.pilotis && p.floors >= 2) b.box({ wall: "plinth", top: "plinth" }, 0, 0, W + 0.14, D + 0.14, 0.5, 1.25, 3, 2, { ao: 1 });
+  if (!p.ctx && !p.pilasters && p.floors >= 3 && W > 20 && rnd() < 0.55) {
+    const n = Math.max(3, Math.round(W / 6.5)), fk = "pier:#dfe3e6";
+    for (let k = 0; k < n; k++) { const fx = -W / 2 + (W / n) * (k + 0.5); b.box(fk, fx, D / 2 + 0.14, 0.38, 0.28, y0 + 1.25, H, 1, 1, { ao: 0.8 }); b.box(fk, fx, -D / 2 - 0.14, 0.38, 0.28, y0 + 1.25, H, 1, 1, { ao: 0.8 }); }
+  }
   if (!p.pilasters && p.floors >= 2 && p.style !== "kubo") {
     const ck = "pier:" + hex();
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => b.box(ck, sx * W / 2, sz * D / 2, 0.7, 0.7, y0, H, 1, 1, { ao: 0.85 }));
@@ -602,6 +613,20 @@ function buildBlock(b, p, seed = 1) {
     b.box("coping", W / 2 - 0.15, 0, 0.46, D - 0.5, cpY, cpY + 0.1, 2, 1, { ao: 1 });
     b.box("coping", -W / 2 + 0.15, 0, 0.46, D - 0.5, cpY, cpY + 0.1, 2, 1, { ao: 1 });
     top = cpY + 0.1;
+    if (!p.ctx && p.floors >= 3 && W > 16 && D > 10) {
+      if (rnd() < 0.6) {
+        const aw = W * (0.34 + rnd() * 0.2), ad = D * 0.5, ax = (rnd() - 0.5) * (W - aw - 4), ah = fh * 0.85, ay = H + 0.3;
+        b.box({ wall: wallKey, top: "roofflat" }, ax, 0, aw, ad, ay, ay + ah, tw, th, { noTop: false, ao: 1 });
+        b.box("trim", ax, 0, aw + 0.4, ad + 0.4, ay + ah - 0.05, ay + ah + 0.25, 2, 1, { ao: 1 });
+        top = Math.max(top, ay + ah + 0.25);
+      }
+      if (rnd() < 0.75) {
+        const cx = (rnd() < 0.5 ? -1 : 1) * (W / 2 - 4.2), cz = -D / 2 + 3.4, ch = fh * 0.9;
+        b.box("concrete", cx, cz, 3.6, 3.2, H + 0.3, H + 0.3 + ch, 3, 3, { ao: 1 });
+        b.box("coping", cx, cz, 3.9, 3.5, H + 0.3 + ch, H + 0.4 + ch, 2, 1, { ao: 1 });
+        top = Math.max(top, H + 0.4 + ch);
+      }
+    }
     if (r.inner) {
       const iw = W - 5, id = D - 5;
       if (iw > 4 && id > 3) top = Math.max(top, b.hipRoof("roof:maroon", 0, 0, iw, id, H + 0.3, Math.min(id * 0.3, 2.4), 0.4, undefined, 1.2, "soffit"));
@@ -732,10 +757,12 @@ function buildSpecial(b, id) {
       return { topY: 17.2, anchorY: 4.2 };
     }
     case 15: {
-      at(b, 116, 436, 0);
-      b.cyl("concrete", 0, 0, 3.2, 3.2, 0, 0.28, 6, 2, true);
-      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; b.box("column", Math.cos(a) * 2.5, Math.sin(a) * 2.5, 0.22, 0.22, 0.28, 2.9, 1, 1, { ao: 1 }); }
-      b.pyramid("roof:maroon", 0, 0, 3.8, 2.9, 4.7, 6, 1.2, 1);
+      [[116, 436, 0], [548, 558, 0]].forEach(([gx, gy, gr]) => {
+        at(b, gx, gy, gr);
+        b.cyl("concrete", 0, 0, 3.2, 3.2, 0, 0.28, 6, 2, true);
+        for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; b.box("column", Math.cos(a) * 2.5, Math.sin(a) * 2.5, 0.22, 0.22, 0.28, 2.9, 1, 1, { ao: 1 }); }
+        b.pyramid("roof:maroon", 0, 0, 3.8, 2.9, 4.7, 6, 1.2, 1);
+      });
       return { topY: 4.9 };
     }
     case 16: {
@@ -860,7 +887,9 @@ function buildCampus() {
   };
   campusLocations.forEach((loc) => {
     const id = loc.id, b = new MeshBuilder();
-    const parts = (BLOCKS[id] || []).map((p, i) => buildBlock(b, applySiteOffset(id, p), id * 10 + i));
+    const off = OFF_CAMPUS_IDS.has(id);
+    const ctxStyle = (n) => { const k = FACADE[n].win; return k === "punched" ? "ctxA" : k === "louver" ? "ctxC" : "ctxB"; };
+    const parts = (BLOCKS[id] || []).map((p, i) => { const q = applySiteOffset(id, p); return buildBlock(b, off ? { ...q, ctx: true, style: ctxStyle(q.style) } : q, id * 10 + i); });
     const sp = buildSpecial(b, id);
     parts.forEach((p) => ALLPARTS.push({ id, ...p }));
     const group = new THREE.Group(), mats = [];
@@ -1157,7 +1186,7 @@ const ST = (() => {
 const stToWorld = (u, v) => [ST.ox + ST.dx * u + ST.nx * v, ST.oz + ST.dz * u + ST.nz * v];
 const stFromWorld = (x, z) => { const rx = x - ST.ox, rz = z - ST.oz; return [rx * ST.dx + rz * ST.dz, rx * ST.nx + rz * ST.nz]; };
 
-const PERIMETER_RUNS = [[[1694, 569], [1694, 4], [4, 4], [4, 922], [403, 922], [440, 912]]];
+const PERIMETER_RUNS = [[[1640, 584], [1640, 500], [1580, 440], [1300, 370], [1130, 315], [1040, 255], [930, 175], [690, 150], [560, 180], [330, 228], [60, 360], [60, 390], [150, 600], [255, 860], [403, 922], [440, 912]]];
 const GATE_U = [168, 206];
 const URBAN_TREES = [];
 const createdTrails = [];
@@ -1215,7 +1244,7 @@ function liteBlock(b, x, z, rot, w, d, floors, style, hip) {
 
 function planSurroundings(near, far) {
   const rnd = seeded(4172), [hx, hz] = CAMPUS_HALF, CU = 34, RV = 34;
-  const STYLES = ["whitemod", "cream", "pinkhouse", "colonial", "terracotta", "greypunch", "orange", "brick", "condo", "awning"];
+  const STYLES = ["ctxA", "ctxB", "ctxC"];
   let idx = 0;
   for (const side of [1, -1]) for (let k = 0; k < 46; k++) for (let iu = -48; iu <= 48; iu++) {
     const w = 13 + rnd() * 14, d = 12 + rnd() * 12, lu = iu * CU + (rnd() - 0.5) * 3;
@@ -1234,15 +1263,15 @@ function planSurroundings(near, far) {
     let floors = 2 + Math.floor(Math.pow(rnd(), 1.4) * (maxF - 1)), bw = w, bd = d;
     if (dist > 650 && rnd() < 0.05) { floors = 9 + ((rnd() * 6) | 0); bw = 16 + rnd() * 6; bd = 16 + rnd() * 6; }
     let style = STYLES[(rnd() * STYLES.length) | 0];
-    if (floors <= 2 && rnd() < 0.2) style = "shop";
-    const hip = floors <= 3 && rnd() < 0.55 ? (rnd() < 0.6 ? "maroon" : "clay") : null;
+    if (floors <= 2 && rnd() < 0.2) style = "ctxA";
+    const hip = floors <= 3 && rnd() < 0.55 ? "steel" : null;
     const rot = ST.deg + (side > 0 ? 180 : 0) + (k > 0 && rnd() < 0.5 ? 180 : 0);
     const dr = Math.max(Math.abs(x) - hx, Math.abs(z) - hz, 0);
     if (dr < 170) {
       near.place(x, z, rot);
       near.box({ wall: "concrete", top: "pavement" }, 0, 0, bw + 5, bd + 5, -0.15, 0.04, 3, 3, { ao: 1, rtw: 3, rth: 3 });
       const [cx, cy] = mToPx(x, z);
-      buildBlock(near, { cx, cy, w: bw / MPP, d: bd / MPP, rot, floors, style, roof: hip ? { type: "hip", mat: hip, rise: 1.6 + rnd() * 1.2 } : { type: "flat", parapet: 0.6 + rnd() * 0.5 }, bands: floors > 2, minD: 8, entrance: floors <= 4 ? { x: 0, w: 3 } : undefined }, 7000 + idx++);
+      buildBlock(near, { cx, cy, w: bw / MPP, d: bd / MPP, rot, floors, style, roof: hip ? { type: "hip", mat: hip, rise: 1.6 + rnd() * 1.2 } : { type: "flat", parapet: 0.6 + rnd() * 0.5 }, bands: floors > 2, minD: 8, ctx: true, entrance: floors <= 4 ? { x: 0, w: 3 } : undefined }, 7000 + idx++);
     } else liteBlock(far, x, z, rot, bw, bd, floors, style, hip);
   }
 }
@@ -1284,11 +1313,10 @@ function addCampusTrails() {
 }
 
 const SUN = [0.60, 0.24, 0.52];
-const HAZE = [238, 178, 128];
+const HAZE = [188, 195, 206];
 const HAZE_HEX = (HAZE[0] << 16) | (HAZE[1] << 8) | HAZE[2];
 
-const SKY_RAMP = [[-90, [70, 48, 40]], [-14, [120, 82, 62]], [-6, [205, 148, 108]], [-3, HAZE], [1, HAZE], [3.5, [244, 162, 114]], [8, [236, 134, 118]], [15, [208, 114, 140]],
-  [25, [164, 104, 160]], [38, [112, 94, 160]], [55, [68, 72, 136]], [75, [40, 50, 106]], [90, [28, 38, 92]]];
+const SKY_RAMP = [[-90, [96, 102, 112]], [-8, [150, 158, 170]], [-2, HAZE], [1.5, HAZE], [7, [176, 186, 200]], [16, [150, 164, 184]], [32, [118, 135, 160]], [55, [92, 110, 138]], [90, [70, 86, 114]]];
 
 const skyRamp = (e) => {
   let i = 1;
@@ -1314,83 +1342,31 @@ function fbm(x, y, oct) {
 }
 
 function paintSky(c) {
+  // Seamless neutral gradient dome: horizon haze fading to a deeper cool zenith, a soft low sun glow, and dithering to prevent banding.
   const W = c.width, H = c.height, g = c.getContext("2d"), D = 180 / Math.PI;
-  const sn = Math.hypot(...SUN), sd = SUN.map((v) => v / sn), sunAz = Math.atan2(sd[2], sd[0]);
-  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-  const wrapDeg = (a) => Math.abs(((a + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * D;
-
-  const bw = 512, bh = 256, base = cvs(bw, bh), bg = base.getContext("2d"), bim = bg.createImageData(bw, bh), bd = bim.data;
-  for (let y = 0; y < bh; y++) {
-    const el = (0.5 - (y + 0.5) / bh) * Math.PI, e = el * D, ce = Math.cos(el), dy = Math.sin(el);
-    for (let x = 0; x < bw; x++) {
-      const az = ((x + 0.5) / bw - 0.5) * Math.PI * 2;
-      const th = Math.acos(Math.min(1, Math.max(-1, ce * Math.cos(az) * sd[0] + dy * sd[1] + ce * Math.sin(az) * sd[2]))) * D, dAz = wrapDeg(az - sunAz);
-      const col = skyRamp(e);
-      const screen = (a, k) => { col[0] += a[0] * k * (1 - col[0] / 255); col[1] += a[1] * k * (1 - col[1] / 255); col[2] += a[2] * k * (1 - col[2] / 255); };
-      screen([255, 146, 58], 0.38 * Math.exp(-((dAz / 55) ** 2)) * Math.exp(-Math.max(e, 0) / 9) * (e > -6 ? 1 : 0));
-      screen([255, 150, 64], 0.4 * Math.exp(-((th / 40) ** 2)));
-      screen([255, 198, 112], 0.55 * Math.exp(-((th / 14) ** 2)));
-      screen([255, 230, 175], 0.75 * Math.exp(-((th / 4.5) ** 2)));
-      screen([224, 132, 168], 0.2 * smooth(100, 160, dAz) * Math.exp(-(((e - 9) / 6) ** 2)));
-      const disc = th < 1.4 ? smooth(1.4, 0.8, th) : 0, o = (y * bw + x) * 4;
-      bd[o] = col[0] + (255 - col[0]) * disc; bd[o + 1] = col[1] + (251 - col[1]) * disc; bd[o + 2] = col[2] + (236 - col[2]) * disc; bd[o + 3] = 255;
+  const sn = Math.hypot(...SUN), sd = SUN.map((v) => v / sn), rnd = seeded(5);
+  const im = g.createImageData(W, H), d = im.data;
+  for (let y = 0; y < H; y++) {
+    const el = (0.5 - (y + 0.5) / H) * Math.PI, e = el * D, ce = Math.cos(el), dy = Math.sin(el), base = skyRamp(e);
+    for (let x = 0; x < W; x++) {
+      const az = ((x + 0.5) / W - 0.5) * Math.PI * 2;
+      const th = Math.acos(Math.min(1, Math.max(-1, ce * Math.cos(az) * sd[0] + dy * sd[1] + ce * Math.sin(az) * sd[2]))) * D;
+      const glow = 0.2 * Math.exp(-((th / 34) ** 2)) + 0.16 * Math.exp(-((th / 9) ** 2));
+      const hz = 0.1 * Math.exp(-Math.abs(e - 2) / 5) * (e > -6 ? 1 : 0);
+      const o = (y * W + x) * 4, n = (rnd() + rnd() - 1) * 1.1;
+      d[o] = base[0] + (250 - base[0]) * (glow + hz) + n;
+      d[o + 1] = base[1] + (248 - base[1]) * (glow + hz) + n;
+      d[o + 2] = base[2] + (244 - base[2]) * (glow + hz) + n;
+      d[o + 3] = 255;
     }
   }
-  bg.putImageData(bim, 0, 0);
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
-  g.drawImage(base, 0, 0, W, H);
-
-  const CW = Math.round(W * 0.375), CH = Math.round(H * 0.375), r0 = Math.floor((0.5 - 72 / 180) * CH), r1 = Math.floor(CH * 0.5) + 1, rows = r1 - r0;
-  const cc = cvs(CW, rows), cg = cc.getContext("2d"), cim = cg.createImageData(CW, rows), cd = cim.data;
-  const sx = Math.cos(sunAz) * 0.24, sz = Math.sin(sunAz) * 0.24;
-  const LIT_NEAR = [255, 202, 120], LIT_FAR = [238, 150, 180], SHD_NEAR = [172, 92, 98], SHD_FAR = [92, 84, 142], HIGH_NEAR = [255, 226, 176], HIGH_FAR = [255, 190, 196];
-  for (let y = 0; y < rows; y++) {
-    const el = (0.5 - (y + r0 + 0.5) / CH) * Math.PI, e = el * D;
-    if (e < 0.6) continue;
-    const r = 1 / Math.tan(Math.max(el, 0.0105)), ce = Math.cos(el), dy = Math.sin(el), fadeLow = smooth(0.6, 3.4, e), fadeHigh = smooth(72, 46, e), fadeCi = smooth(80, 52, e);
-    const hz = Math.exp(-e / 5.5);
-    for (let x = 0; x < CW; x++) {
-      const az = ((x + 0.5) / CW - 0.5) * Math.PI * 2, X = Math.cos(az) * r, Z = Math.sin(az) * r;
-      const wx = vnoise(X * 0.35 + 11.3, Z * 0.35 + 4.1) * 1.6, wz = vnoise(X * 0.35 + 31.7, Z * 0.35 + 9.2) * 1.6;
-      const d = fbm(X * 0.7 + wx, Z * 1.25 + wz, 5), d2 = fbm((X + sx) * 0.7 + wx, (Z + sz) * 1.25 + wz, 5);
-      const ci = fbm(X * 0.26 + wx * 0.5, Z * 1.8 + wz * 0.5, 4), ci2 = fbm((X + sx) * 0.26 + wx * 0.5, (Z + sz) * 1.8 + wz * 0.5, 4);
-      const th = Math.acos(Math.min(1, Math.max(-1, ce * Math.cos(az) * sd[0] + dy * sd[1] + ce * Math.sin(az) * sd[2]))) * D, s = smooth(100, 12, th);
-      const hazeCol = mix(HAZE, [255, 170, 110], s * 0.6);
-      const a2 = smooth(0.5, 0.82, ci) * 0.5 * fadeCi * fadeLow;
-      let c2 = mix(mix(HIGH_FAR, HIGH_NEAR, s), mix([150, 100, 150], [236, 140, 120], s), smooth(0.2, -0.4, (ci - ci2) * 5));
-      const dens = smooth(0.47, 0.73, d), a1 = dens * 0.96 * fadeLow * fadeHigh;
-      let lit = 0.56 + (d - d2) * 3.4 - smooth(0.72, 1, d) * 0.28;
-      lit = Math.min(1, Math.max(0, lit));
-      let c1 = mix(mix(SHD_FAR, SHD_NEAR, s), mix(LIT_FAR, LIT_NEAR, s), lit);
-      const rim = Math.min(1, Math.max(0, (d - d2) * 5 - 0.25)) * s * (1 - dens * 0.5);
-      c1 = mix(c1, [255, 236, 186], rim * 0.75);
-      c1 = mix(c1, hazeCol, hz * 0.5); c2 = mix(c2, hazeCol, hz * 0.6);
-      const a = a1 + a2 * (1 - a1), o = (y * CW + x) * 4;
-      if (a < 0.003) continue;
-      cd[o] = (c1[0] * a1 + c2[0] * a2 * (1 - a1)) / a; cd[o + 1] = (c1[1] * a1 + c2[1] * a2 * (1 - a1)) / a; cd[o + 2] = (c1[2] * a1 + c2[2] * a2 * (1 - a1)) / a; cd[o + 3] = a * 255;
-    }
-  }
-  cg.putImageData(cim, 0, 0);
-  g.drawImage(cc, 0, r0 * (H / CH), W, rows * (H / CH));
-
-  const yH = (0.5 + 3 / 180) * H, yTop = (0.5 - 4 / 180) * H;
-  [[0.5, 3.0, 2.3, [198, 150, 150], 11], [0.3, 2.0, 3.1, [160, 118, 130], 27], [0.1, 1.2, 4.0, [122, 92, 112], 43]].forEach(([b, amp, k, col, seed]) => {
-    g.beginPath(); g.moveTo(0, yH);
-    for (let x = 0; x <= W; x += 4) {
-      const az = (x / W - 0.5) * Math.PI * 2, n = fbm(Math.cos(az) * k + seed, Math.sin(az) * k + seed * 0.7, 4), hgt = b + amp * Math.max(0, n - 0.28) * 1.7;
-      g.lineTo(x, (0.5 - hgt / 180) * H);
-    }
-    g.lineTo(W, yH); g.closePath();
-    const gr = g.createLinearGradient(0, yTop, 0, (0.5 + 0.2 / 180) * H);
-    gr.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},0.94)`); gr.addColorStop(1, `rgba(${HAZE[0]},${HAZE[1]},${HAZE[2]},1)`);
-    g.fillStyle = gr; g.fill();
-  });
+  g.putImageData(im, 0, 0);
 }
 
 let skyDome = null;
 
 function makeSkyTexture() {
-  const big = renderer.capabilities.maxTextureSize >= 4096, W = big ? 4096 : 2048, c = cvs(W, W / 2);
+  const W = 2048, c = cvs(W, W / 2);
   paintSky(c);
   const t = new THREE.CanvasTexture(c);
   t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
@@ -1423,21 +1399,59 @@ function setShadowFrustum(center, half) {
 
 function setupLighting() {
   sunDirV = new THREE.Vector3(...SUN).normalize();
-  scene.add(new THREE.HemisphereLight(0xcdb4d6, 0x7a5a3c, 0.62));
-  sun = new THREE.DirectionalLight(0xffb266, 2.5);
+  scene.add(new THREE.HemisphereLight(0xdde5f0, 0x5d636c, 0.7));
+  sun = new THREE.DirectionalLight(0xfff0de, 2.3);
   sun.castShadow = true;
   const SH = renderer.capabilities.maxTextureSize >= 4096 && Math.min(screen.width, screen.height) > 700 ? 4096 : 2048;
   sun.shadow.mapSize.set(SH, SH); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.5;
   scene.add(sun, sun.target);
   setShadowFrustum(new THREE.Vector3(8, 0, 8), 112);
-  const fill = new THREE.DirectionalLight(0x8f9fd8, 0.3); fill.position.set(-90, 40, -70); scene.add(fill);
+  const fill = new THREE.DirectionalLight(0xa9b8d4, 0.34); fill.position.set(-90, 40, -70); scene.add(fill);
   const tex = makeSkyTexture();
   skyDome = makeSkyDome(tex.dome);
   scene.add(skyDome);
   renderer.setClearColor(HAZE_HEX);
   try { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(tex.env).texture; pm.dispose(); } catch (e) { console.warn("environment lighting unavailable", e); }
   tex.env.dispose();
-  scene.fog = new THREE.Fog(HAZE_HEX, 170, 760);
+  scene.fog = new THREE.Fog(HAZE_HEX, 210, 820);
+}
+
+let selRing = null;
+const ringMat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+
+function addMarkerRings() {
+  const geo = new THREE.RingGeometry(1.5, 1.85, 48).rotateX(-Math.PI / 2);
+  pins.forEach((p, id) => {
+    if (categoryOf(locById.get(id)) !== "landmark") return;
+    const ring = new THREE.Mesh(geo, ringMat(0xffffff, 0.55));
+    ring.position.set(p.base.x, 0.09, p.base.z); ring.renderOrder = 3;
+    scene.add(ring);
+  });
+  selRing = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.45, 56).rotateX(-Math.PI / 2), ringMat(0xffffff, 0.9));
+  selRing.renderOrder = 4; selRing.visible = false;
+  scene.add(selRing);
+}
+
+function addCampusEmphasis() {
+  // Veil everything outside the Main Campus boundary and trace the boundary with a thin neutral line.
+  const toW = ([px, py]) => { const [x, z] = pxToM(px, py); return [x * M, z * M]; };
+  const poly = MAIN_CAMPUS_POLY.map(toW), big = 1500;
+  const veil = new THREE.Shape([new THREE.Vector2(-big, -big), new THREE.Vector2(big, -big), new THREE.Vector2(big, big), new THREE.Vector2(-big, big)]);
+  veil.holes.push(new THREE.Path(poly.map(([x, z]) => new THREE.Vector2(x, -z))));
+  const mk = (geo, color, opacity, y) => {
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    mesh.position.y = y; mesh.renderOrder = 2; scene.add(mesh);
+  };
+  mk(new THREE.ShapeGeometry(veil).rotateX(-Math.PI / 2), 0x12161f, 0.46, 0.06);
+  const pos = [], hw = 0.3;
+  poly.forEach((a, k) => {
+    const c = poly[(k + 1) % poly.length], dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz) || 1, nx = (-dz / len) * hw, nz = (dx / len) * hw;
+    const A = [a[0] - nx, a[1] - nz], B = [a[0] + nx, a[1] + nz], C = [c[0] + nx, c[1] + nz], D = [c[0] - nx, c[1] - nz];
+    [A, B, C, A, C, D].forEach((p) => pos.push(p[0], 0, p[1]));
+    const j = 0.42; [[-j, -j], [j, -j], [j, j], [-j, -j], [j, j], [-j, j]].forEach(([ox, oz]) => pos.push(a[0] + ox, 0, a[1] + oz));
+  });
+  const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  mk(lg, 0xffffff, 0.6, 0.07);
 }
 
 function addContactShadows() {
@@ -1514,8 +1528,8 @@ function addTrees() {
 const PIN_PX = 26;
 
 const PIN_GLASS = {
-  landmark: { top: [255, 216, 112], bottom: [232, 160, 24], litTop: [255, 233, 156], litBottom: [247, 183, 44], shade: [120, 60, 0], edge: [122, 0, 0], edgeLit: [176, 28, 28], glow: [255, 201, 77], ink: "#3a0a0a" },
-  academic: { top: [160, 34, 32], bottom: [100, 4, 4], litTop: [190, 46, 44], litBottom: [130, 14, 14], shade: [30, 0, 0], edge: [241, 180, 52], edgeLit: [255, 214, 110], glow: [224, 48, 48], ink: "#ffffff" }
+  landmark: { top: [246, 247, 249], bottom: [204, 208, 216], litTop: [255, 255, 255], litBottom: [228, 231, 237], shade: [40, 44, 52], edge: [255, 255, 255], edgeLit: [255, 255, 255], glow: [255, 255, 255], ink: "#14161a" },
+  academic: { top: [74, 80, 92], bottom: [34, 38, 46], litTop: [104, 112, 126], litBottom: [52, 58, 70], shade: [0, 0, 0], edge: [226, 229, 235], edgeLit: [255, 255, 255], glow: [255, 255, 255], ink: "#ffffff" }
 };
 const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -1638,7 +1652,7 @@ function rebuildPaths() {
     if (len < 0.6) return;
     const ux = dx / full, uz = dz / full;
     const mid = new THREE.Vector3(a.x + ux * (1.6 + len / 2), 0.12, a.z + uz * (1.6 + len / 2));
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb87333, transparent: true, opacity: 0.28, depthTest: false, depthWrite: false }));
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthTest: false, depthWrite: false }));
     const tex = dashTex.clone(); tex.needsUpdate = true;
     tex.repeat.set(len / 1.8, 1);
     const band = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.62).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, map: tex, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false }));
@@ -1654,6 +1668,11 @@ function rebuildPaths() {
 }
 
 export function updateVisualState() {
+  if (selRing) {
+    const ap = pins.get(state.activeId);
+    selRing.visible = !!(state.cardOpen && ap);
+    if (ap) selRing.position.set(ap.base.x, 0.11, ap.base.z);
+  }
   if (!ready) return;
   pins.forEach((p, id) => {
     const isA = id === state.activeId, isD = state.destIds.includes(id);
@@ -1665,14 +1684,14 @@ export function updateVisualState() {
   rebuildPaths();
 }
 
-function obliqueDir(len) {
-  const a = THREE.MathUtils.degToRad(ORBIT_VIEW.azimuth), e = THREE.MathUtils.degToRad(ORBIT_VIEW.elevation);
+function obliqueDir(len, aspect = camera ? camera.aspect : 2) {
+  const a = THREE.MathUtils.degToRad(ORBIT_VIEW.azimuth), e = THREE.MathUtils.degToRad(aspect < 1 ? ORBIT_VIEW.elevation : ORBIT_VIEW.elevationWide);
   return new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)).multiplyScalar(len);
 }
 
 function orbitHomePose(aspect = camera.aspect) {
-  const { frame, maxDistance } = ORBIT_VIEW;
-  const dir = obliqueDir(1), fwd = dir.clone().negate();
+  const wide = aspect >= 1.2, frame = wide ? ORBIT_VIEW.frame : ORBIT_VIEW.framePortrait, maxDistance = ORBIT_VIEW.maxDistance;
+  const dir = obliqueDir(1, aspect), fwd = dir.clone().negate();
   const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
   const up = new THREE.Vector3().crossVectors(right, fwd);
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), tanH = tanV * aspect;
@@ -1692,6 +1711,7 @@ function orbitHomePose(aspect = camera.aspect) {
     for (const r of rel) { const n = r.dot(right) / (tanH * (dist + r.dot(fwd))); lo = Math.min(lo, n); hi = Math.max(hi, n); }
     focus.addScaledVector(right, ((lo + hi) / 2) * tanH * dist);
   }
+  if (wide) focus.addScaledVector(right, -ORBIT_VIEW.focusShift * tanH * dist);
   return { pos: focus.clone().addScaledVector(dir, dist), target: focus };
 }
 
@@ -1947,6 +1967,7 @@ export function initScene({ onSelectLocation }) {
   addCampusWalkways();
   addCampusTrails();
   buildStreetAndSurroundings();
+  addCampusEmphasis();
   runSpatialAudit();
   addContactShadows();
   addTrees();
@@ -1964,6 +1985,7 @@ export function initScene({ onSelectLocation }) {
 
   pathGroup = new THREE.Group();
   scene.add(pathGroup);
+  addMarkerRings();
 
   controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -2053,6 +2075,10 @@ export function animate(now) {
   if (state.mode === "walking") { setShadowFrustum(controls.target, 46); shadowLocal = true; }
   else if (shadowLocal) { setShadowFrustum(new THREE.Vector3(8, 0, 8), 112); shadowLocal = false; }
   pathTextures.forEach((t) => { t.offset.x -= dt * 0.9; });
+  if (selRing && selRing.visible) {
+    const pulse = reduceMotion ? 0 : (Math.sin(now / 520) + 1) / 2;
+    selRing.scale.setScalar(1 + 0.14 * pulse); selRing.material.opacity = 0.9 - 0.45 * pulse;
+  }
 
   if (skyDome) skyDome.position.copy(camera.position);
   renderer.render(scene, camera);
