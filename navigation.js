@@ -1,5 +1,5 @@
 import { campusLocations, categoryLabel, categoryOf, locById, placeImage } from "./locations.js";
-import { focusLocation, updateVisualState } from "./scene.js";
+import { focusLocation, previewLocation, updateVisualState } from "./scene.js";
 import { MAX_DESTINATIONS, matches, state } from "./appState.js";
 import { dom, reduceMotion } from "./dom.js";
 
@@ -12,6 +12,7 @@ export function setPanelOpen(open) {
 export function setCardOpen(open) {
   state.cardOpen = open;
   dom.placeCard.classList.toggle("is-hidden", !open);
+  syncDirectoryState();
   updateVisualState();
 }
 
@@ -40,7 +41,11 @@ export function renderDirectory() {
 }
 
 function syncDirectoryState() {
-  dom.list.querySelectorAll(".dir-item").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.id) === state.activeId));
+  dom.list.querySelectorAll(".dir-item").forEach((b) => {
+    const on = state.cardOpen && Number(b.dataset.id) === state.activeId;
+    b.classList.toggle("is-active", on);
+    if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+  });
   dom.list.querySelectorAll(".dir-dest").forEach((b) => {
     const id = Number(b.dataset.dest);
     b.setAttribute("aria-pressed", String(state.destIds.includes(id)));
@@ -72,6 +77,7 @@ export function renderInfo() {
 
 export function selectLocation(id, opts = {}) {
   if (!locById.has(id)) return;
+  previewLocation(null);
   state.activeId = id;
   if (opts.open) setPanelOpen(true);
   state.cardOpen = true;
@@ -103,6 +109,13 @@ function bindDirectory() {
     const item = e.target.closest("[data-id]");
     if (item) { selectLocation(Number(item.dataset.id), { fly: true }); if (window.innerWidth <= 760) setPanelOpen(false); }
   });
+
+  // Directory hover and keyboard focus light up the matching marker on the map, the same quiet cue as hovering the marker itself.
+  const rowId = (e) => { const row = e.target.closest(".dir-row"), it = row && row.querySelector(".dir-item"); return it ? Number(it.dataset.id) : null; };
+  dom.list.addEventListener("pointerover", (e) => { if (e.pointerType !== "touch") previewLocation(rowId(e)); });
+  dom.list.addEventListener("pointerleave", () => previewLocation(null));
+  dom.list.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) previewLocation(rowId(e)); });
+  dom.list.addEventListener("focusout", () => previewLocation(null));
 
   dom.infoCard.addEventListener("click", (e) => {
     const rm = e.target.closest("[data-remove]");
