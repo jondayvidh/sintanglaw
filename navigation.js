@@ -9,6 +9,12 @@ export function setPanelOpen(open) {
   dom.toggle.setAttribute("aria-expanded", String(open));
 }
 
+export function setCardOpen(open) {
+  state.cardOpen = open;
+  dom.placeCard.classList.toggle("is-hidden", !open);
+  updateVisualState();
+}
+
 export function renderDirectory() {
   const vis = campusLocations.filter(matches);
   dom.counter.textContent = vis.length === campusLocations.length ? `${vis.length} locations` : `${vis.length} of ${campusLocations.length} locations`;
@@ -46,7 +52,7 @@ export function renderInfo() {
   const l = locById.get(state.activeId), c = categoryOf(l);
   const dests = state.destIds.map((id) => locById.get(id)).filter((d) => d && d.id !== l.id);
   dom.infoCard.innerHTML = `
-    <div class="info-thumb"><img src="${placeImage(l.id)}" alt="${l.title}" /><span class="chip chip-${c}">${categoryLabel(c)}</span></div>
+    <div class="info-thumb"><img src="${placeImage(l.id)}" alt="${l.title}" /><span class="chip chip-${c}">${categoryLabel(c)}</span><button type="button" class="card-close" data-act="close" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="info-body">
       <p class="info-kicker">Location ${l.id}</p>
       <h2>${l.title}</h2>
@@ -68,6 +74,8 @@ export function selectLocation(id, opts = {}) {
   if (!locById.has(id)) return;
   state.activeId = id;
   if (opts.open) setPanelOpen(true);
+  state.cardOpen = true;
+  dom.placeCard.classList.remove("is-hidden");
   renderInfo();
   syncDirectoryState();
   updateVisualState();
@@ -93,12 +101,13 @@ function bindDirectory() {
     const dest = e.target.closest("[data-dest]");
     if (dest) return toggleDestination(Number(dest.dataset.dest));
     const item = e.target.closest("[data-id]");
-    if (item) selectLocation(Number(item.dataset.id), { fly: true });
+    if (item) { selectLocation(Number(item.dataset.id), { fly: true }); if (window.innerWidth <= 760) setPanelOpen(false); }
   });
 
   dom.infoCard.addEventListener("click", (e) => {
     const rm = e.target.closest("[data-remove]");
     if (rm) return toggleDestination(Number(rm.dataset.remove));
+    if (e.target.closest("[data-act='close']")) return setCardOpen(false);
     if (e.target.closest("[data-act='focus']")) focusLocation(state.activeId);
   });
 }
@@ -113,33 +122,17 @@ function bindSearch() {
 }
 
 export function syncFilterState() {
-  const on = state.filter !== "all";
-  dom.filterDot.hidden = !on;
-  dom.filterBtn.classList.toggle("is-filtered", on);
-  dom.filterBtn.title = on ? "Filter locations (filter active)" : "Filter locations";
+  dom.filterMenu.querySelectorAll("[data-filter]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.filter === state.filter)));
 }
 
 function bindFilters() {
-  dom.filterBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const open = dom.filterMenu.hidden;
-    dom.filterMenu.hidden = !open;
-    dom.filterBtn.setAttribute("aria-expanded", String(open));
-  });
   dom.filterMenu.addEventListener("click", (e) => {
     const b = e.target.closest("[data-filter]");
     if (!b) return;
     state.filter = b.dataset.filter;
-    dom.filterMenu.querySelectorAll("[data-filter]").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
     syncFilterState();
     renderDirectory();
     updateVisualState();
-  });
-  document.addEventListener("click", (e) => {
-    if (!dom.filterMenu.hidden && !e.target.closest(".filter-wrap")) {
-      dom.filterMenu.hidden = true;
-      dom.filterBtn.setAttribute("aria-expanded", "false");
-    }
   });
 }
 
