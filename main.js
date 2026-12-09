@@ -1,6 +1,6 @@
 import { animate, bindCameraControls, initScene, resetCameraView, syncDock, updateVisualState } from "./scene.js";
 import { DEFAULT_ACTIVE_ID, DEFAULT_DEST_IDS, state } from "./appState.js";
-import { initNavigation, renderDirectory, renderInfo, selectLocation, setCardOpen, setPanelOpen, syncFilterState } from "./navigation.js";
+import { chooseLocation, initNavigation, renderDirectory, renderInfo, setCardOpen, setPanelOpen, syncFilterState } from "./navigation.js";
 import { dom } from "./dom.js";
 
 function resetView() {
@@ -21,7 +21,6 @@ function refreshAll() {
   syncFilterState();
 }
 
-// Escape peels back one layer at a time: place card, then directory, then the camera.
 function handleEscape() {
   if (state.cardOpen) setCardOpen(false);
   else if (state.directoryOpen) setPanelOpen(false);
@@ -34,18 +33,13 @@ function bindUI() {
   bindCameraControls({ onEscape: handleEscape });
 }
 
-function onMarkerSelected(id) {
-  selectLocation(id, { fly: true });
-  if (window.innerWidth <= 760) setPanelOpen(false);
-}
-
 function init() {
   bindUI();
   syncDock();
   refreshAll();
   setPanelOpen(false);
   try {
-    initScene({ onSelectLocation: onMarkerSelected });
+    initScene({ onSelectLocation: chooseLocation });
     updateVisualState();
     requestAnimationFrame(animate);
   } catch (err) {
