@@ -21,10 +21,22 @@ function refreshAll() {
   syncFilterState();
 }
 
+// Escape peels back one layer at a time: place card, then directory, then the camera.
+function handleEscape() {
+  if (state.cardOpen) setCardOpen(false);
+  else if (state.directoryOpen) setPanelOpen(false);
+  else resetView();
+}
+
 function bindUI() {
   dom.reset.addEventListener("click", resetView);
   initNavigation();
-  bindCameraControls({ onEscape: resetView });
+  bindCameraControls({ onEscape: handleEscape });
+}
+
+function onMarkerSelected(id) {
+  selectLocation(id, { fly: true });
+  if (window.innerWidth <= 760) setPanelOpen(false);
 }
 
 function init() {
@@ -33,7 +45,7 @@ function init() {
   refreshAll();
   setPanelOpen(false);
   try {
-    initScene({ onSelectLocation: (id) => selectLocation(id, { fly: true }) });
+    initScene({ onSelectLocation: onMarkerSelected });
     updateVisualState();
     requestAnimationFrame(animate);
   } catch (err) {
