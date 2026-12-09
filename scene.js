@@ -1906,7 +1906,7 @@ function setMode(mode, opts = {}) {
   } else if (mode === "walking") {
     const w = walkingEye(a);
     flyTo(w.eye, w.target, 1100, () => applyLimits("walking"));
-    showToast("Walking: drag to look, W A S D / arrow keys to move.", 3200);
+    showToast("Drag to look around. Use W A S D or the arrow keys to move.", 3200);
   }
 }
 
@@ -2058,11 +2058,11 @@ function placeTooltip() {
 }
 
 export function initScene({ onSelectLocation }) {
-  if (!window.THREE || !THREE.OrbitControls) throw new Error("Three.js failed to load (network or CDN blocked).");
+  if (!window.THREE || !THREE.OrbitControls) throw new Error("The 3D library couldn’t load. Check your connection or network settings.");
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   } catch {
-    throw new Error("WebGL is not available in this browser.");
+    throw new Error("WebGL isn’t available in this browser.");
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
