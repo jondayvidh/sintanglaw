@@ -77,19 +77,13 @@
       <div class="actions" role="group" aria-label="Camera actions">
         <button type="button" class="icon-btn" id="zoomInBtn" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4M11 8.500v5M8.500 11h5"/></svg></button>
         <button type="button" class="icon-btn" id="zoomOutBtn" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4M8.500 11h5"/></svg></button>
-        <button type="button" class="icon-btn" id="resetZoomBtn" aria-label="Reset view" title="Reset view (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4"/></svg></button>
+        <button type="button" class="icon-btn" id="resetZoomBtn" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4"/></svg></button>
       </div>
     </nav>
 
     <div class="toast glass" id="toast" role="status" hidden></div>
   </div>
 
-  <div id="tooltip" class="tooltip glass glass-panel" aria-hidden="true">
-    <img id="tooltipImage" alt="" />
-    <div class="tooltip-body">
-      <h3 id="tooltipTitle"></h3>
-      <p id="tooltipDescription"></p>
-    </div>
-  </div>
+  <div id="tooltip" class="tooltip glass glass-bar" role="tooltip" aria-hidden="true"><span id="tooltipTitle"></span></div>
 </body>
 </html>
