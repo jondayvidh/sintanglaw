@@ -7,6 +7,12 @@ let renderer, scene, camera, controls, pathGroup;
 let fly = null;
 let lastFrame = 0;
 let hoverId = null;
+let previewId = null;
+let tipId = null, tipW = 0, tipH = 0;
+let hoverLostAt = 0;
+let dragging = false;
+let homeLocked = false;
+let campusPts = null;
 let overlapFrame = 0;
 let MAX_ANISO = 4;
 let sun, sunDirV, shadowLocal = false;
@@ -25,13 +31,17 @@ const MAX_ZOOM_DISTANCE = 230;
 const ZOOM_STEP = 1.6;
 const PATH_COLORS = [0xffffff, 0xd5d9df, 0xa4abb5];
 
+const HOVER_GRACE = 90;
+const TOUCH_SLOP = 26;
+const VIEW_GAP = 12;
+
+// One default Orbit composition, art-directed per viewport shape. Landscape looks at the campus from the south-south-west, so the long
+// axis of the campus runs across the screen with the Oval in front, the academic spine behind it and the low sun over the camera's
+// shoulder. Portrait turns to look in from the entrance along that axis so the campus fills the tall frame. Both are fitted to the
+// space left free by the interface (see safeViewport).
 const ORBIT_VIEW = {
-  azimuth: -30,
-  elevation: 24,
-  elevationWide: 30,
-  frame: { x: 0.8, top: 0.56, bottom: -0.6 },
-  framePortrait: { x: 0.92, top: 0.5, bottom: -0.46 },
-  focusShift: 0.1,
+  wide: { azimuth: -18, elevation: 35, fillX: 0.9, fillY: 0.9 },
+  portrait: { azimuth: 104, elevation: 44, fillX: 0.94, fillY: 0.94 },
   maxDistance: MAX_ZOOM_DISTANCE * 0.98
 };
 
@@ -1592,8 +1602,15 @@ function buildPin(loc) {
   return { group, sprite, spriteMat, tex, lvl: { h: 0, a: 0 }, tgt: { h: 0, a: 0 }, state: "idle" };
 }
 
+// "Selected" only exists while the place card is open; closing the card returns the map to its neutral state.
+const selectedId = () => (state.cardOpen ? state.activeId : null);
+
+const isGuide = (id) => state.destIds.includes(id) || (state.destIds.length > 0 && id === state.activeId);
+
+const isHot = (id) => id !== selectedId() && (id === hoverId || id === previewId);
+
 function applyPinTexture(p, loc) {
-  const st = loc.id === state.activeId ? "active" : loc.id === hoverId ? "hover" : "idle";
+  const st = loc.id === selectedId() ? "active" : isHot(loc.id) ? "hover" : "idle";
   if (p.state === st) return;
   p.state = st;
   p.tgt.h = st === "hover" ? 1 : 0; p.tgt.a = st === "active" ? 1 : 0;
@@ -1603,8 +1620,8 @@ function applyPinTexture(p, loc) {
 function resolvePinOverlap() {
   const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight, v = new THREE.Vector3();
   const order = [...pins.keys()].sort((a, b) => {
-    const sa = (a === state.activeId ? 4 : 0) + (state.destIds.includes(a) ? 3 : 0) + (a === hoverId ? 2 : 0) + (categoryOf(locById.get(a)) === "landmark" ? 1 : 0);
-    const sb = (b === state.activeId ? 4 : 0) + (state.destIds.includes(b) ? 3 : 0) + (b === hoverId ? 2 : 0) + (categoryOf(locById.get(b)) === "landmark" ? 1 : 0);
+    const sa = (a === selectedId() ? 4 : 0) + (isGuide(a) ? 3 : 0) + (isHot(a) ? 2 : 0) + (categoryOf(locById.get(a)) === "landmark" ? 1 : 0);
+    const sb = (b === selectedId() ? 4 : 0) + (isGuide(b) ? 3 : 0) + (isHot(b) ? 2 : 0) + (categoryOf(locById.get(b)) === "landmark" ? 1 : 0);
     return sb - sa || a - b;
   });
   const placed = [], rad = PIN_PX * 0.55;
@@ -1619,7 +1636,7 @@ function resolvePinOverlap() {
   });
 }
 
-const targetOf = (id) => (id === state.activeId ? 1.35 : state.destIds.includes(id) ? 1.15 : id === hoverId ? 1.12 : 1);
+const targetOf = (id) => (id === selectedId() ? 1.35 : isGuide(id) ? 1.15 : isHot(id) ? 1.12 : 1);
 
 function refreshPinStates() {
   if (ready) pins.forEach((p, id) => applyPinTexture(p, locById.get(id)));
@@ -1668,69 +1685,120 @@ function rebuildPaths() {
 }
 
 export function updateVisualState() {
+  const sel = selectedId();
   if (selRing) {
     const ap = pins.get(state.activeId);
-    selRing.visible = !!(state.cardOpen && ap);
+    selRing.visible = !!(sel != null && ap);
     if (ap) selRing.position.set(ap.base.x, 0.11, ap.base.z);
   }
   if (!ready) return;
   pins.forEach((p, id) => {
-    const isA = id === state.activeId, isD = state.destIds.includes(id);
+    const isSel = id === sel;
     p.targetOpacity = matches(locById.get(id)) ? 1 : 0.16;
-    p.keep = isA || isD;
+    p.keep = isSel || isGuide(id);
     applyPinTexture(p, locById.get(id));
-    p.build.mats.forEach((m) => m.emissive && m.emissive.setHex(isA ? 0x3a2208 : 0));
+    p.build.mats.forEach((m) => m.emissive && m.emissive.setHex(isSel ? 0x3a2208 : 0));
   });
   rebuildPaths();
+  syncHover();
+}
+
+function orbitAngles(aspect) {
+  const t = smooth(0.8, 1.4, aspect), V = ORBIT_VIEW, mix = (k) => THREE.MathUtils.lerp(V.portrait[k], V.wide[k], t);
+  return { azimuth: mix("azimuth"), elevation: mix("elevation"), fill: [mix("fillX"), mix("fillY")] };
 }
 
 function obliqueDir(len, aspect = camera ? camera.aspect : 2) {
-  const a = THREE.MathUtils.degToRad(ORBIT_VIEW.azimuth), e = THREE.MathUtils.degToRad(aspect < 1 ? ORBIT_VIEW.elevation : ORBIT_VIEW.elevationWide);
+  const { azimuth, elevation } = orbitAngles(aspect), a = THREE.MathUtils.degToRad(azimuth), e = THREE.MathUtils.degToRad(elevation);
   return new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)).multiplyScalar(len);
 }
 
+// The part of the viewport the interface leaves free: below the brand/search/filter stack, above the dock, and clear of the place card
+// (beside it on wide screens, above it when it becomes a bottom sheet on narrow ones).
+function safeViewport() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  let top = vh * 0.14, bottom = vh * 0.9, left = 0, right = vw;
+  const nav = dom.topnav && dom.topnav.getBoundingClientRect(), dock = dom.dock && dom.dock.getBoundingClientRect();
+  if (nav && nav.height) top = nav.bottom + VIEW_GAP;
+  if (dock && dock.height) bottom = dock.top - VIEW_GAP;
+  if (state.cardOpen) {
+    const c = dom.placeCard.getBoundingClientRect();
+    if (c.width) { if (vw <= 760) bottom = Math.min(bottom, c.top - VIEW_GAP); else left = Math.max(left, c.right + VIEW_GAP); }
+  }
+  if (bottom - top < vh * 0.25) { top = vh * 0.14; bottom = vh * 0.9; }
+  if (right - left < vw * 0.3) left = 0;
+  return { vw, vh, left, right, top, bottom };
+}
+
+// What the composition is built around: the Main Campus boundary (ground and roof height) plus the roofs of its buildings.
+function campusFramePoints() {
+  if (campusPts) return campusPts;
+  const pts = [];
+  MAIN_CAMPUS_POLY.forEach(([px, py]) => { const [x, z] = pxToM(px, py); pts.push(new THREE.Vector3(x * M, 0, z * M), new THREE.Vector3(x * M, 9, z * M)); });
+  ALLPARTS.forEach((pt) => { if (pt.id !== 0 && !OFF_CAMPUS_IDS.has(pt.id)) pts.push(new THREE.Vector3(pt.cx * M, pt.topY * M, pt.cz * M)); });
+  return (campusPts = pts);
+}
+
+// Offsets a look-at point so that `point` lands in the middle of the unobstructed viewport instead of the middle of the screen.
+function lookTargetFor(point, dir, dist) {
+  const s = safeViewport(), fwd = dir.clone().negate().normalize();
+  const cx = ((s.left + s.right) / 2 / s.vw) * 2 - 1, cy = 1 - ((s.top + s.bottom) / 2 / s.vh) * 2;
+  const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), ground = new THREE.Vector3(fwd.x, 0, fwd.z).normalize();
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), tanH = tanV * camera.aspect, sinE = Math.max(-fwd.y, 0.2);
+  return point.clone().addScaledVector(right, -cx * tanH * dist).addScaledVector(ground, (-cy * tanV * dist) / sinE);
+}
+
 function orbitHomePose(aspect = camera.aspect) {
-  const wide = aspect >= 1.2, frame = wide ? ORBIT_VIEW.frame : ORBIT_VIEW.framePortrait, maxDistance = ORBIT_VIEW.maxDistance;
-  const dir = obliqueDir(1, aspect), fwd = dir.clone().negate();
-  const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
-  const up = new THREE.Vector3().crossVectors(right, fwd);
+  const { fill } = orbitAngles(aspect), dir = obliqueDir(1, aspect), fwd = dir.clone().negate();
+  const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(right, fwd);
+  const ground = new THREE.Vector3(fwd.x, 0, fwd.z).normalize(), sinE = Math.max(-fwd.y, 0.2);
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), tanH = tanV * aspect;
-  const pts = [...pins.values()].map((p) => p.worldPos);
+  const s = safeViewport();
+  const l = (s.left / s.vw) * 2 - 1, r = (s.right / s.vw) * 2 - 1, t = 1 - (s.top / s.vh) * 2, b = 1 - (s.bottom / s.vh) * 2;
+  const cx = (l + r) / 2, cy = (t + b) / 2, hw = ((r - l) / 2) * fill[0], hh = ((t - b) / 2) * fill[1];
+  // Markers may sit just outside the campus boundary, but their pins must still clear the interface.
+  const l2 = l + (2 * PIN_PX * 0.5) / s.vw, r2 = r - (2 * PIN_PX * 0.5) / s.vw, t2 = t - (2 * (PIN_PX * 1.25 + 6)) / s.vh, b2 = b;
+  const pts = campusFramePoints(), tips = [...pins.values()].map((p) => p.worldPos), q = new THREE.Vector3();
   const focus = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
   focus.y = 1;
-  let dist = maxDistance;
-  for (let i = 0; i < 8; i++) {
-    dist = 0;
-    const rel = pts.map((p) => p.clone().sub(focus));
-    for (const r of rel) {
-      const x = r.dot(right), y = r.dot(up), z = r.dot(fwd);
-      dist = Math.max(dist, Math.abs(x) / (tanH * frame.x) - z, y / (tanV * (y > 0 ? frame.top : frame.bottom)) - z);
+  let dist = 150;
+  for (let i = 0; i < 30; i++) {
+    let xlo = Infinity, xhi = -Infinity, ylo = Infinity, yhi = -Infinity, zs = 0;
+    for (const P of pts) {
+      q.copy(P).sub(focus);
+      const x = q.dot(right), y = q.dot(up), z = q.dot(fwd), d = Math.max(dist + z, 1), nx = x / (tanH * d), ny = y / (tanV * d);
+      xlo = Math.min(xlo, nx); xhi = Math.max(xhi, nx); ylo = Math.min(ylo, ny); yhi = Math.max(yhi, ny); zs += z;
     }
-    dist = THREE.MathUtils.clamp(dist, MIN_ZOOM_DISTANCE, maxDistance);
-    let lo = Infinity, hi = -Infinity;
-    for (const r of rel) { const n = r.dot(right) / (tanH * (dist + r.dot(fwd))); lo = Math.min(lo, n); hi = Math.max(hi, n); }
-    focus.addScaledVector(right, ((lo + hi) / 2) * tanH * dist);
+    focus.addScaledVector(right, ((xlo + xhi) / 2 - cx) * tanH * dist);
+    focus.addScaledVector(ground, (((ylo + yhi) / 2 - cy) * tanV * dist) / sinE);
+    const za = zs / pts.length;
+    let need = Math.max((xhi - xlo) / (2 * hw), (yhi - ylo) / (2 * hh)) * (dist + za) - za;
+    for (const P of tips) {
+      q.copy(P).sub(focus);
+      const x = q.dot(right), y = q.dot(up), z = q.dot(fwd);
+      if (x > 0 && r2 > 0.02) need = Math.max(need, x / (tanH * r2) - z);
+      if (x < 0 && l2 < -0.02) need = Math.max(need, x / (tanH * l2) - z);
+      if (y > 0 && t2 > 0.02) need = Math.max(need, y / (tanV * t2) - z);
+      if (y < 0 && b2 < -0.02) need = Math.max(need, y / (tanV * b2) - z);
+    }
+    dist += (need - dist) * 0.7;
   }
-  if (wide) focus.addScaledVector(right, -ORBIT_VIEW.focusShift * tanH * dist);
+  dist = THREE.MathUtils.clamp(dist, MIN_ZOOM_DISTANCE, ORBIT_VIEW.maxDistance);
   return { pos: focus.clone().addScaledVector(dir, dist), target: focus };
 }
 
 function onResize() {
   const w = window.innerWidth, h = window.innerHeight;
-  let atHome = false;
-  if (ready && state.mode === "orbit" && !fly) {
-    const home = orbitHomePose();
-    atHome = camera.position.distanceToSquared(home.pos) < 0.01 && controls.target.distanceToSquared(home.target) < 0.01;
-  }
   renderer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  if (state.mode === "topdown" && !fly) {
+  if (!ready || fly) return;
+  if (state.mode === "topdown") {
     const p = topDownPose();
     camera.position.copy(p.pos);
     controls.target.copy(p.target);
     applyLimits("topdown");
-  } else if (atHome) {
+  } else if (state.mode === "orbit" && homeLocked) {
     const home = orbitHomePose();
     camera.position.copy(home.pos);
     controls.target.copy(home.target);
@@ -1766,12 +1834,20 @@ function setCameraFar(far) {
 
 function flyTo(pos, target, dur = 950, onDone) {
   if (!ready) return;
+  homeLocked = false;
+  hoverLostAt = 0;
+  setHover(null);
   if (reduceMotion) {
     camera.position.copy(pos); controls.target.copy(target); controls.update();
     if (onDone) onDone();
     return;
   }
   fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos.clone(), t1: target.clone(), s: performance.now(), d: dur, done: onDone };
+}
+
+function goHome(dur = 950) {
+  const home = orbitHomePose();
+  flyTo(home.pos, home.target, dur, () => { applyLimits("orbit"); homeLocked = true; });
 }
 
 function applyLimits(m) {
@@ -1821,10 +1897,8 @@ function setMode(mode, opts = {}) {
   const a = activeBase();
   applyLimits("free");
   if (mode === "orbit") {
-    if (prev === "topdown" || prev === "walking" || opts.force) {
-      const home = orbitHomePose();
-      flyTo(home.pos, home.target, 950, () => applyLimits("orbit"));
-    } else applyLimits("orbit");
+    if (prev === "topdown" || prev === "walking" || opts.force) goHome(950);
+    else applyLimits("orbit");
   } else if (mode === "topdown") {
     const p = topDownPose();
     setCameraFar(Math.max(900, p.height * 2.5));
@@ -1851,7 +1925,8 @@ export function focusLocation(id) {
     const dist = Math.min(Math.max(camera.position.distanceTo(controls.target), 30), 60);
     const off = camera.position.clone().sub(controls.target).normalize().multiplyScalar(dist);
     if (off.y < dist * 0.25) off.copy(obliqueDir(dist));
-    flyTo(t.clone().add(off), t, 900, done);
+    const look = lookTargetFor(t, off, dist);
+    flyTo(look.clone().add(off), look, 900, done);
   }
 }
 
@@ -1910,7 +1985,22 @@ const raycaster = typeof THREE !== "undefined" ? new THREE.Raycaster() : null;
 
 const ndc = typeof THREE !== "undefined" ? new THREE.Vector2() : null;
 
-function pickAt(cx, cy) {
+const tipV = new THREE.Vector3();
+
+function nearestPin(cx, cy, slop) {
+  const r = renderer.domElement.getBoundingClientRect();
+  let best = null, bd = slop;
+  pins.forEach((p, id) => {
+    if (p.targetOpacity <= 0.5 || (p.collapsed && !p.keep)) return;
+    tipV.copy(p.worldPos).project(camera);
+    if (tipV.z > 1 || tipV.z < -1) return;
+    const sx = r.left + (tipV.x * 0.5 + 0.5) * r.width, sy = r.top + (-tipV.y * 0.5 + 0.5) * r.height - PIN_PX * 0.6 * p.scale, d = Math.hypot(sx - cx, sy - cy);
+    if (d < bd) { bd = d; best = id; }
+  });
+  return best;
+}
+
+function pickAt(cx, cy, slop = 0) {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
@@ -1919,37 +2009,52 @@ function pickAt(cx, cy) {
     const id = h.object.userData.id;
     if (pins.get(id).targetOpacity > 0.5) return id;
   }
-  return null;
+  return slop ? nearestPin(cx, cy, slop) : null;
 }
 
+// Hover is only light assistance: the marker lifts and a name-only tooltip follows it. Everything else lives in the place card.
 function setHover(id) {
-  if (id === hoverId) { if (id != null) moveTooltip(); return; }
+  if (id === hoverId) return;
   hoverId = id;
   refreshPinStates();
   if (renderer) renderer.domElement.style.cursor = id != null ? "pointer" : "";
-  if (id == null) { hideTooltip(); return; }
-  const loc = locById.get(id);
-  dom.tImg.src = loc.imageUrl;
-  dom.tImg.alt = `${loc.title} preview`;
-  dom.tTitle.textContent = `${loc.id}. ${loc.title}`;
-  dom.tDesc.textContent = loc.description;
+  renderTooltip();
+}
+
+function syncHover() {
+  if (hoverId != null && pins.get(hoverId) && pins.get(hoverId).targetOpacity <= 0.5) hoverId = null;
+  refreshPinStates();
+  renderTooltip();
+}
+
+// Highlights a marker without a tooltip, for directory hover and keyboard focus.
+export function previewLocation(id) {
+  const next = id != null && locById.has(id) ? id : null;
+  if (next === previewId) return;
+  previewId = next;
+  refreshPinStates();
+}
+
+function renderTooltip() {
+  const id = hoverId != null && hoverId !== selectedId() ? hoverId : null;
+  if (id === tipId) return;
+  tipId = id;
+  if (id == null) { dom.tooltip.classList.remove("is-visible"); return; }
+  dom.tTitle.textContent = locById.get(id).title;
+  tipW = dom.tooltip.offsetWidth; tipH = dom.tooltip.offsetHeight;
+  placeTooltip();
   dom.tooltip.classList.add("is-visible");
-  dom.tooltip.setAttribute("aria-hidden", "false");
-  moveTooltip();
 }
 
-function moveTooltip() {
-  const gap = 18, pad = 12, rect = dom.tooltip.getBoundingClientRect();
-  let left = pointer.x + gap, top = pointer.y + gap;
-  if (left + rect.width > window.innerWidth - pad) left = pointer.x - rect.width - gap;
-  if (top + rect.height > window.innerHeight - pad) top = pointer.y - rect.height - gap;
-  dom.tooltip.style.left = `${Math.max(pad, left)}px`;
-  dom.tooltip.style.top = `${Math.max(pad, top)}px`;
-}
-
-function hideTooltip() {
-  dom.tooltip.classList.remove("is-visible");
-  dom.tooltip.setAttribute("aria-hidden", "true");
+function placeTooltip() {
+  const p = pins.get(tipId);
+  if (!p) return;
+  const w = window.innerWidth, h = window.innerHeight, pad = 12;
+  tipV.copy(p.worldPos).project(camera);
+  const sx = (tipV.x * 0.5 + 0.5) * w, sy = (-tipV.y * 0.5 + 0.5) * h;
+  let x = THREE.MathUtils.clamp(sx - tipW / 2, pad, Math.max(pad, w - tipW - pad)), y = sy - PIN_PX * 1.25 * p.scale - tipH - 8;
+  if (y < pad) y = sy + 10;
+  dom.tooltip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
 }
 
 export function initScene({ onSelectLocation }) {
@@ -2003,28 +2108,43 @@ export function initScene({ onSelectLocation }) {
   controls.screenSpacePanning = false;
   controls.addEventListener("start", () => {
     const interrupted = fly;
-    fly = null;
-    if (interrupted && state.mode === "topdown") applyLimits("topdown");
+    fly = null; homeLocked = false; dragging = true; hoverLostAt = 0;
+    setHover(null);
+    if (interrupted && state.mode !== "walking") applyLimits(state.mode);
   });
+  controls.addEventListener("end", () => { dragging = false; pointer.moved = true; });
   controls.addEventListener("change", syncZoomButtons);
 
   onResize();
-  const home = orbitHomePose();
-  camera.position.copy(home.pos);
-  controls.target.copy(home.target);
-  applyLimits("orbit");
 
   const el = renderer.domElement;
-  el.addEventListener("pointermove", (e) => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.moved = true; pointer.inside = true; });
-  el.addEventListener("pointerleave", () => { pointer.inside = false; setHover(null); });
+  el.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;
+    pointer.x = e.clientX; pointer.y = e.clientY; pointer.moved = true; pointer.inside = true;
+  });
+  el.addEventListener("pointerleave", () => { pointer.inside = false; hoverLostAt = 0; setHover(null); });
   el.addEventListener("pointerdown", (e) => { pointer.downX = e.clientX; pointer.downY = e.clientY; });
   el.addEventListener("pointerup", (e) => {
     if (Math.hypot(e.clientX - pointer.downX, e.clientY - pointer.downY) > 5) return;
-    const id = pickAt(e.clientX, e.clientY);
+    const id = pickAt(e.clientX, e.clientY, e.pointerType === "touch" ? TOUCH_SLOP : 0);
     if (id != null) onSelectLocation(id);
   });
   window.addEventListener("resize", onResize);
   ready = true;
+
+  // Opening shot: ease in from a slightly wider frame onto the same composition Orbit and Reset return to.
+  const home = orbitHomePose();
+  if (reduceMotion) {
+    camera.position.copy(home.pos);
+    controls.target.copy(home.target);
+    applyLimits("orbit");
+    homeLocked = true;
+  } else {
+    camera.position.copy(home.target).addScaledVector(home.pos.clone().sub(home.target), 1.16);
+    controls.target.copy(home.target);
+    applyLimits("free");
+    flyTo(home.pos, home.target, 1600, () => { applyLimits("orbit"); homeLocked = true; });
+  }
 }
 
 export function animate(now) {
@@ -2037,7 +2157,7 @@ export function animate(now) {
     const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
     camera.position.lerpVectors(fly.p0, fly.p1, e);
     controls.target.lerpVectors(fly.t0, fly.t1, e);
-    if (k >= 1) { const d = fly.done; fly = null; if (d) d(); }
+    if (k >= 1) { const d = fly.done; fly = null; pointer.moved = true; if (d) d(); }
   } else if (state.mode === "walking" && keys.size) {
     const dir = new THREE.Vector3().subVectors(controls.target, camera.position).setY(0);
     if (dir.lengthSq() > 0) {
@@ -2066,7 +2186,7 @@ export function animate(now) {
   const perPx = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / (renderer.domElement.clientHeight || 800);
   if (overlapFrame++ % 6 === 0) resolvePinOverlap();
   pins.forEach((p, id) => {
-    const tgt = p.collapsed && !p.keep && id !== hoverId ? 0.45 : targetOf(id);
+    const tgt = p.collapsed && !p.keep && !isHot(id) ? 0.45 : targetOf(id);
     const L = p.lvl, T = p.tgt;
     if (L.h !== T.h || L.a !== T.a) {
       const kp = reduceMotion ? 1 : k;
@@ -2094,17 +2214,22 @@ export function animate(now) {
   updateDepthRange();
   renderer.render(scene, camera);
 
-  if (pointer.moved && pointer.inside) {
-    pointer.moved = false;
-    if (!fly) setHover(pickAt(pointer.x, pointer.y));
+  if (tipId != null) placeTooltip();
+
+  if (!fly && !dragging) {
+    if (pointer.moved && pointer.inside) {
+      pointer.moved = false;
+      const id = pickAt(pointer.x, pointer.y);
+      if (id != null) { hoverLostAt = 0; setHover(id); }
+      else if (hoverId != null && !hoverLostAt) hoverLostAt = now;
+    }
+    if (hoverLostAt && now - hoverLostAt > HOVER_GRACE) { hoverLostAt = 0; setHover(null); }
   }
 }
 
 export function resetCameraView() {
-  if (ready) {
-    setFogEnabled(true);
-    applyLimits("free");
-    const home = orbitHomePose();
-    flyTo(home.pos, home.target, 1000, () => applyLimits("orbit"));
-  }
+  if (!ready) return;
+  setFogEnabled(true);
+  applyLimits("free");
+  goHome(1000);
 }
